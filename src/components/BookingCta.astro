@@ -6,17 +6,28 @@ import { ArrowRight } from "lucide-react";
 interface Props { title?: string; text?: string }
 const { title = "Ready to Experience Floatopia?", text = "Your next island adventure is waiting." } = Astro.props;
 ---
-<section class="relative isolate overflow-hidden bg-deep-900 text-white" aria-labelledby="cta-title">
-  <div class="absolute inset-0 -z-10">
-    <Media item={media["home.cta"]} fill sizes="100vw" imgClass="opacity-60" />
-    <div class="absolute inset-0 bg-deep-950/55"></div>
-  </div>
-  <div class="container-x py-28 text-center sm:py-36">
-    <p class="eyebrow eyebrow-light reveal justify-center">Day use from {peso(cottage.rate)}</p>
-    <h2 id="cta-title" class="reveal mx-auto mt-5 max-w-4xl text-hero font-semibold">{title}</h2>
-    <p class="reveal mx-auto mt-6 max-w-xl text-lg text-white/80">{text}</p>
-    <div class="reveal mt-10 flex flex-wrap justify-center gap-3">
-      <a href="/booking" class="btn btn-primary">Check availability <ArrowRight size={18} /></a>
+<section class="bg-sand-50 py-16 sm:py-24" aria-labelledby="cta-title">
+  <div class="container-x">
+    <div class="relative isolate overflow-hidden rounded-[2.5rem] bg-deep-900 text-white shadow-lift">
+      <div class="absolute inset-0 -z-10">
+        <Media item={media["home.cta"]} fill sizes="100vw" imgClass="opacity-55" />
+        <div class="absolute inset-0 bg-gradient-to-r from-deep-950/85 via-deep-950/55 to-deep-950/20"></div>
+      </div>
+      <div class="grid items-center gap-10 px-7 py-16 sm:px-14 sm:py-20 lg:grid-cols-12">
+        <div class="lg:col-span-8">
+          <p class="eyebrow eyebrow-light reveal">Day use from {peso(cottage.rate)}</p>
+          <h2 id="cta-title" class="reveal mt-5 max-w-3xl text-4xl leading-[1.05] sm:text-6xl">{title}</h2>
+          <p class="reveal mt-5 max-w-xl text-lg text-white/80">{text}</p>
+          <div class="reveal mt-9 flex flex-wrap gap-3">
+            <a href="/booking" class="btn btn-primary">Check availability <ArrowRight size={18} /></a>
+          </div>
+        </div>
+        <div class="hidden justify-end lg:col-span-4 lg:flex">
+          <div class="sticker size-44 rotate-6" aria-hidden="true">
+            <span><span class="block text-sm font-bold">{cottage.startTime}</span><span class="block font-display text-2xl font-bold leading-tight">to</span><span class="block text-sm font-bold">{cottage.endTime}</span></span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>

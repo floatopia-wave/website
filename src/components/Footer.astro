@@ -14,7 +14,7 @@ const socials = [
 ].filter((s) => s.href);
 ---
 <footer class="relative overflow-hidden bg-deep-950 text-white">
-  <svg class="absolute -top-px left-0 h-10 w-full text-white" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden="true">
+  <svg class="absolute -top-px left-0 h-10 w-full text-sand-50" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0 0h1440v12c-120 16-240 24-360 16S840 4 720 12 480 36 360 32 120 12 0 20z" fill="currentColor" />
   </svg>
   <div class="container-x grid gap-12 pt-24 pb-10 md:grid-cols-12">
@@ -27,7 +27,7 @@ const socials = [
     </div>
 
     <nav aria-label="Footer" class="md:col-span-3">
-      <h2 class="text-xs font-bold uppercase tracking-[0.2em] text-sea-300">Explore</h2>
+      <h2 class="font-sans text-xs font-bold uppercase tracking-[0.2em] text-sea-300">Explore</h2>
       <ul class="mt-5 space-y-1 text-sm">
         <li><a href="/" class="inline-block py-1.5 text-white/75 hover:text-white">Home</a></li>
         {nav.map((n) => <li><a href={n.href} class="inline-block py-1.5 text-white/75 hover:text-white">{n.label}</a></li>)}
@@ -36,7 +36,7 @@ const socials = [
     </nav>
 
     <div class="md:col-span-4">
-      <h2 class="text-xs font-bold uppercase tracking-[0.2em] text-sea-300">Find us</h2>
+      <h2 class="font-sans text-xs font-bold uppercase tracking-[0.2em] text-sea-300">Find us</h2>
       <ul class="mt-5 space-y-4 text-sm text-white/75">
         <li class="flex gap-3"><MapPin size={18} className="mt-0.5 flex-none text-sea-400" /><span>{business.location.address ? `${business.location.address}, ` : ""}{locationLine}</span></li>
         <li class="flex gap-3"><Phone size={18} className="mt-0.5 flex-none text-sea-400" />{c.phone ? <a href={`tel:+63${c.phone.replace(/\s/g, "").replace(/^0/, "")}`} class="hover:text-white">{c.phone}</a> : <span class="text-white/40 italic">Phone number coming soon</span>}</li>

@@ -22,8 +22,8 @@ const howItWorks = [
   "Watersports depend on sea and weather conditions on the day.",
 ];
 ---
-<BaseLayout title={seo.activities.title} description={seo.activities.description} overlayHeader jsonLd={[catalogLd]}>
-  <PageHero short eyebrow="Activities & Rentals" title="Pick your kind<br/> of adventure." intro="Everything you can add to your day, with current prices. Mix and match, or keep it simple." item={media["exp.paddle"]} />
+<BaseLayout title={seo.activities.title} description={seo.activities.description} jsonLd={[catalogLd]}>
+  <PageHero short eyebrow="Activities & Rentals" title="Pick your kind of <em>adventure.</em>" intro="Everything you can add to your day, with current prices. Mix and match, or keep it simple." item={media["exp.paddle"]} />
 
   <section class="py-20 sm:py-24">
     <div class="container-x">
@@ -71,7 +71,7 @@ const howItWorks = [
     </div>
   </section>
 
-  <section class="bg-foam-50 py-20">
+  <section class="bg-sand-100 py-20">
     <div class="container-x grid gap-10 lg:grid-cols-12">
       <div class="lg:col-span-5"><SectionHeading eyebrow="How rentals work" title="Simple, and always confirmed." /></div>
       <ul class="grid gap-4 sm:grid-cols-2 lg:col-span-7">

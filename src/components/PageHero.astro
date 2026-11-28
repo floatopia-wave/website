@@ -4,13 +4,19 @@ import type { MediaSlot } from "@/config/media";
 interface Props { eyebrow: string; title: string; intro?: string; item: MediaSlot; short?: boolean }
 const { eyebrow, title, intro, item, short = false } = Astro.props;
 ---
-<section class:list={["relative isolate flex items-end overflow-hidden bg-deep-950 text-white", short ? "min-h-[58svh]" : "min-h-[78svh]"]}>
-  <div class="absolute inset-0 -z-10" data-parallax="0.1"><Media item={item} fill priority sizes="100vw" /></div>
-  <div class="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgb(4_24_43/0.55)_0%,rgb(4_24_43/0.2)_35%,rgb(4_24_43/0.88)_100%)]"></div>
-  <div class="container-x pt-36 pb-16 sm:pb-20">
-    <p class="eyebrow eyebrow-light">{eyebrow}</p>
-    <h1 class="mt-5 max-w-4xl text-hero font-semibold" set:html={title} />
-    {intro && <p class="mt-6 max-w-2xl text-lg leading-relaxed text-white/80">{intro}</p>}
-    <slot />
+<section class="relative overflow-hidden bg-sand-50 pt-28 pb-14 sm:pt-32 sm:pb-20">
+  <div class="container-x grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
+    <div class="lg:col-span-7">
+      <p class="eyebrow">{eyebrow}</p>
+      <h1 class="mt-5 max-w-3xl text-hero" set:html={title} />
+      {intro && <p class="mt-6 max-w-xl text-lg leading-relaxed text-muted">{intro}</p>}
+      <slot />
+    </div>
+    <div class="relative lg:col-span-5">
+      <div class:list={["arch postcard relative overflow-hidden", short ? "aspect-[5/4] lg:aspect-[4/4.2]" : "aspect-[4/4.6]"]}>
+        <Media item={item} fill priority sizes="(min-width:1024px) 40vw, 100vw" />
+      </div>
+      <slot name="sticker" />
+    </div>
   </div>
 </section>

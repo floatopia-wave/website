@@ -1,6 +1,7 @@
 @import "tailwindcss";
-@import "@fontsource-variable/bricolage-grotesque";
-@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/fraunces/soft.css";
+@import "@fontsource-variable/fraunces/soft-italic.css";
+@import "@fontsource-variable/dm-sans";
 
 /* ============================================================
    Floatopia Waves design tokens
@@ -23,6 +24,10 @@
   --color-sun-400: #ffd43b;
   --color-sun-300: #ffe27a;
 
+  --color-sand-50: #fbf6ec;
+  --color-sand-100: #f5ecda;
+  --color-sand-200: #ebdcc0;
+
   --color-foam-50: #f4fbfb;
   --color-foam-100: #e6f6f5;
   --color-foam-200: #cdeeec;
@@ -30,20 +35,20 @@
   --color-ink: var(--color-deep-900);
   --color-muted: #4b6278;
 
-  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  --font-sans: "DM Sans Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --text-hero: clamp(2.9rem, 7.4vw, 6.75rem);
-  --text-hero--line-height: 0.95;
+  --text-hero: clamp(2.8rem, 6.6vw, 5.75rem);
+  --text-hero--line-height: 0.98;
   --text-display: clamp(2.2rem, 4.6vw, 4rem);
   --text-display--line-height: 1.02;
   --text-title: clamp(1.6rem, 2.6vw, 2.25rem);
   --text-title--line-height: 1.1;
 
-  --radius-card: 1.5rem;
+  --radius-card: 1.75rem;
   --radius-pill: 999px;
 
-  --shadow-card: 0 1px 2px rgb(8 35 63 / 0.06), 0 12px 32px -12px rgb(8 35 63 / 0.18);
+  --shadow-card: 0 1px 0 rgb(8 35 63 / 0.04), 0 18px 40px -24px rgb(8 35 63 / 0.25);
   --shadow-lift: 0 2px 4px rgb(8 35 63 / 0.06), 0 24px 48px -16px rgb(8 35 63 / 0.28);
 
   --ease-tide: cubic-bezier(0.22, 1, 0.36, 1);
@@ -54,11 +59,12 @@
   /* Tailwind 4 resets buttons to the default cursor; clickable things should look clickable. */
   button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   body {
-    @apply bg-white font-sans text-ink antialiased;
-    font-feature-settings: "ss01";
+    @apply bg-sand-50 font-sans text-ink antialiased;
     text-rendering: optimizeLegibility;
   }
-  h1, h2, h3, h4 { @apply font-display tracking-tight text-balance; font-variation-settings: "wdth" 100; }
+  h1, h2, h3, h4 { @apply font-display font-semibold tracking-[-0.015em] text-balance; font-variation-settings: "SOFT" 60; }
+  h1 em, h2 em { @apply text-sea-600; font-style: italic; }
+  .text-white h1 em, .text-white h2 em, h1.text-white em, h2.text-white em { @apply text-sun-400; }
   p { text-wrap: pretty; }
   ::selection { background: var(--color-sun-400); color: var(--color-deep-900); }
   :focus-visible { outline: 3px solid var(--color-sun-400); outline-offset: 3px; border-radius: 6px; }
@@ -87,14 +93,14 @@
 
   /* Buttons */
   .btn {
-    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-pill px-6 text-sm font-extrabold uppercase tracking-[0.08em]
-      transition duration-300 ease-(--ease-tide) select-none disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-pill px-6 text-[0.95rem] font-bold
+      transition duration-200 ease-(--ease-tide) select-none disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .btn-primary { @apply bg-sun-400 text-deep-900 shadow-[0_8px_24px_-8px_rgb(247_198_20/0.7)] hover:-translate-y-0.5 hover:bg-sun-300 active:translate-y-0; }
+  .btn-primary { @apply bg-sun-400 text-deep-900 shadow-[0_4px_0_var(--color-deep-900)] hover:-translate-y-0.5 hover:shadow-[0_6px_0_var(--color-deep-900)] active:translate-y-0.5 active:shadow-[0_1px_0_var(--color-deep-900)]; }
   .btn-ghost-light { @apply border border-white/50 text-white backdrop-blur-[2px] hover:border-white hover:bg-white hover:text-deep-900; }
-  .btn-dark { @apply bg-deep-900 text-white hover:-translate-y-0.5 hover:bg-deep-700; }
+  .btn-dark { @apply bg-deep-900 text-white shadow-[0_4px_0_var(--color-sea-600)] hover:-translate-y-0.5 hover:bg-deep-800; }
   .btn-outline { @apply border border-deep-900/20 text-deep-900 hover:border-deep-900 hover:bg-deep-900 hover:text-white; }
-  .btn-sm { @apply min-h-10 px-4 text-xs; }
+  .btn-sm { @apply min-h-10 px-4 text-sm; }
   /* Thumb-sized targets on touch screens (WCAG 2.5.5 / 44px guidance). */
   @media (pointer: coarse) { .btn-sm { min-height: 2.75rem; } }
 
@@ -103,7 +109,7 @@
   }
 
   /* Cards */
-  .card { @apply rounded-card bg-white shadow-card ring-1 ring-deep-900/5; }
+  .card { @apply rounded-card bg-white shadow-card ring-1 ring-sand-200; }
 
   /* Forms */
   .field-label { @apply mb-1.5 block text-sm font-bold text-deep-900; }
@@ -114,7 +120,14 @@
       transition focus:border-sea-500 focus:ring-4 focus:ring-sea-400/25 focus:outline-none aria-invalid:border-red-500 aria-invalid:ring-red-200;
   }
 
-  .tag { @apply inline-flex items-center gap-1.5 rounded-pill bg-foam-100 px-3 py-1 text-xs font-bold text-sea-700; }
+  .tag { @apply inline-flex items-center gap-1.5 rounded-pill bg-white px-3 py-1 text-xs font-bold text-sea-700 ring-1 ring-sand-200; }
+  /* Postcard chip: white pill with a thin ink border. */
+  .chip { @apply inline-flex min-h-9 items-center gap-1.5 rounded-pill bg-white px-3.5 text-sm font-bold text-deep-900 ring-1 ring-deep-900/15; }
+  /* Arched photo frame (Option A signature). */
+  .arch { border-radius: 999px 999px 1.75rem 1.75rem; }
+  .postcard { @apply border-[6px] border-white shadow-lift; }
+  /* Round yellow price sticker. */
+  .sticker { @apply grid place-items-center rounded-full border-[3px] border-deep-900 bg-sun-400 text-center text-deep-900 shadow-[0_6px_0_var(--color-deep-900)]; transform: rotate(-9deg); }
 
   /* Scroll reveal: elements start slightly low and fade in when visible. */
   .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.9s var(--ease-tide), transform 0.9s var(--ease-tide); }

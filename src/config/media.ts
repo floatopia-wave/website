@@ -43,48 +43,48 @@ const img = (src: string | null, alt: string, brief: string, aspect: Aspect, tem
   ({ kind: "image", src, alt, brief, aspect, temporary, focus });
 
 export const media = {
-  logo: { src: null as string | null, alt: "Floatopia Waves logo", brief: "Logo file (SVG preferred) for the header and footer" },
+  logo: { src: "/assets/logo/logo-badge.webp" as string | null, alt: "Floatopia Waves logo", brief: "Logo file (SVG preferred) for the header and footer" },
 
   // Home
   "home.hero": {
     kind: "video",
     src: null, // e.g. "/assets/videos/hero.mp4" (muted, 10–20 s loop, under 8 MB)
-    poster: img("/assets/hero/temp-cottage-aerial", "Aerial view of the Floatopia Waves floating cottage on calm turquoise water off Samal Island, with guests paddle boarding nearby", "Wide aerial of the cottage on the water", "16/9", true, "50% 55%"),
+    poster: img("/assets/cottage/cottage-paddle-boards", "The Floatopia Waves floating cottage with its slide and green cabin on calm water, guests on the deck and kids in life vests on paddle boards in front", "Wide aerial of the cottage on the water", "16/9", false, "62% 45%"),
     alt: "Floatopia Waves floating cottage on the water",
     brief: "10–20 second cinematic loop: cottage, water, guests having fun",
     aspect: "16/9",
-    temporary: true,
+    temporary: false,
   } satisfies VideoSlot,
-  "home.intro": img("/assets/cottage/temp-cottage-aerial-2", "The two-level floating cottage with a slide into the sea, seen from above", "Guests relaxing on the cottage deck", "4/5", true, "45% 50%"),
-  "home.cta": img("/assets/hero/temp-cottage-aerial", "Floatopia Waves floating cottage surrounded by open sea", "Golden-hour wide shot of the cottage", "21/9", true, "50% 60%"),
+  "home.intro": img("/assets/gallery/group-deck-sea", "Smiling guests gathered on the cottage deck with turquoise sea and Samal Island behind them", "Guests relaxing on the cottage deck", "4/5", false, "50% 60%"),
+  "home.cta": img("/assets/jetski/jetski-turn", "A jetski carving a wide circle of white spray on dark blue water", "Golden-hour wide shot of the cottage", "21/9", false, "60% 50%"),
 
   // Experiences
-  "exp.cottage": img("/assets/cottage/temp-cottage-aerial-2", "Floating cottage anchored off Samal Island", "The cottage at its best angle", "4/5", true, "45% 50%"),
-  "exp.jetski": img(null, "Jetski speeding across the water off Samal Island", "Jetski in action, spray and speed", "4/5"),
+  "exp.cottage": img("/assets/gallery/group-under-roof", "A big group on the open deck under the cottage roof, sea on both sides", "The cottage at its best angle", "4/5", false, "45% 60%"),
+  "exp.jetski": img("/assets/jetski/jetski-wake", "Two riders in life vests on a jetski, seen from above with a white wake behind them", "Jetski in action, spray and speed", "4/5", false, "50% 55%"),
   "exp.paddle": img("/assets/watersports/temp-paddle-1", "Guest kneeling on a paddle board in clear turquoise water", "Paddle boarder on clear water", "4/5", true, "50% 40%"),
-  "exp.snorkel": img(null, "Snorkeler exploring the water beside the cottage", "Underwater or surface shot of snorkeling", "4/5"),
-  "exp.relax": img(null, "Guests relaxing together on the floating cottage", "Friends or family unwinding on the deck", "4/5"),
+  "exp.snorkel": img("/assets/watersports/snorkel-underwater", "Underwater shot of a snorkeler in a mask swimming toward the camera", "Underwater or surface shot of snorkeling", "4/5", false, "50% 50%"),
+  "exp.relax": img("/assets/activities/swimming-by-the-cottage", "Guests in life jackets and swim rings floating in the sea next to the cottage", "Friends or family unwinding on the deck", "4/5", false, "40% 60%"),
 
   // Floating Cottage page
-  "cottage.hero": img("/assets/cottage/temp-cottage-aerial-2", "Floatopia Waves floating cottage from above, with its slide and boarding ladder", "Hero shot of the cottage", "21/9", true, "50% 50%"),
-  "cottage.detail1": img(null, "Inside the floating cottage", "Interior or deck detail", "4/3"),
-  "cottage.detail2": img("/assets/cottage/temp-life-jackets", "Life jackets ready on the cottage deck", "Safety gear on deck", "4/3", true, "50% 50%"),
+  "cottage.hero": img("/assets/cottage/cottage-paddle-boards", "The floating cottage on calm water off Samal Island, with its slide, covered deck and comfort room cabin", "Hero shot of the cottage", "21/9", false, "62% 45%"),
+  "cottage.detail1": img("/assets/gallery/group-under-roof", "A large group posing on the open deck under the cottage roof, with the sea on both sides", "Interior or deck detail", "4/3", false, "50% 60%"),
+  "cottage.detail2": img("/assets/cottage/life-jackets-deck", "Orange life jackets laid out on the wooden deck, ready for guests", "Safety gear on deck", "4/3", false, "50% 70%"),
   "cottage.detail3": img(null, "Evening on the floating cottage", "The cottage in the evening", "4/3"),
 
   // Rentals
-  "rental.jetski": img(null, "Jetski on the water", "Jetski close-up", "4/3"),
+  "rental.jetski": img("/assets/jetski/jetski-riders", "Two riders in life vests speeding across turquoise water on a jetski", "Jetski close-up", "4/3", false, "50% 65%"),
   "rental.paddle": img("/assets/watersports/temp-paddle-4", "Two guests sharing a paddle board", "Paddle board in use", "4/3", true, "50% 70%"),
   "rental.paddleDay": img("/assets/watersports/temp-paddle-2", "Paddle boarding on calm water", "Paddle board on calm water", "4/3", true, "50% 55%"),
-  "rental.snorkel": img(null, "Snorkel mask and tube", "Snorkel set or snorkeler", "4/3"),
-  "rental.camera": img(null, "Underwater camera", "Underwater camera or a photo taken with it", "4/3"),
-  "rental.drone": img(null, "Aerial drone shot of the cottage", "Drone or a drone shot", "4/3"),
+  "rental.snorkel": img("/assets/watersports/snorkel-gear-board", "Snorkel masks and tubes in white, pink and black laid out on a paddle board on the water", "Snorkel set or snorkeler", "4/3", false, "50% 60%"),
+  "rental.camera": img("/assets/watersports/snorkel-underwater", "An underwater action-camera shot of a snorkeler beneath the surface", "Underwater camera or a photo taken with it", "4/3", false, "50% 45%"),
+  "rental.drone": img("/assets/hero/cottage-aerial-guests", "A drone shot of the cottage with a group waving from the deck", "Drone or a drone shot", "4/3", false, "50% 45%"),
   "rental.videoke": img(null, "Mini videoke set on the cottage", "Videoke set in use", "4/3"),
 
   // About / Contact
-  "about.hero": img("/assets/hero/temp-cottage-aerial", "Samal Island coastline seen from the Floatopia Waves cottage", "Samal Island scenery", "21/9", true, "50% 30%"),
+  "about.hero": img("/assets/gallery/group-boat-boards", "Guests on paddle boards in clear water off Samal Island, with a boat and palm-lined shore behind", "Samal Island scenery", "21/9", false, "55% 50%"),
   "about.story": img(null, "The Floatopia Waves team", "Owners or team on the cottage", "4/5"),
-  "contact.hero": img(null, "Boat approaching the floating cottage", "Arrival by boat", "21/9"),
-  "booking.side": img("/assets/cottage/temp-cottage-aerial-2", "The floating cottage you are booking", "Cottage shot for the booking page", "3/4", true, "45% 50%"),
+  "contact.hero": img("/assets/activities/swimming-tubes", "Guests swimming beside the floating cottage while others watch from the deck", "Arrival by boat", "21/9", false, "40% 50%"),
+  "booking.side": img("/assets/cottage/cottage-paddle-boards", "The floating cottage you are booking, with guests on the deck", "Cottage shot for the booking page", "3/4", false, "62% 45%"),
 } as const;
 
 export type MediaKey = Exclude<keyof typeof media, "logo">;
@@ -106,19 +106,26 @@ export type GalleryItem = (ImageSlot | VideoSlot) & { id: string; category: Gall
 const g = (id: string, category: GalleryCategory, slot: ImageSlot | VideoSlot, span?: GalleryItem["span"]): GalleryItem => ({ ...slot, id, category, span });
 
 export const gallery: GalleryItem[] = [
-  g("cottage-aerial", "Floating Cottage", img("/assets/hero/temp-cottage-aerial", "Aerial view of the floating cottage with paddle boarders alongside", "Wide aerial of the cottage", "16/9", true), "big"),
+  g("cottage-front", "Floating Cottage", img("/assets/cottage/cottage-paddle-boards", "The floating cottage with kids on paddle boards in front", "The cottage", "16/9", false), "big"),
+  g("cottage-aerial", "Floating Cottage", img("/assets/hero/cottage-aerial-guests", "Drone view of the floating cottage with a big group waving from the decks", "Wide aerial of the cottage", "16/9", false), "wide"),
   g("paddle-1", "Watersports", img("/assets/watersports/temp-paddle-1", "Guest paddling a stand-up board in turquoise water", "Paddle boarding", "3/4", true), "tall"),
-  g("jetski-1", "Jetski Adventures", img(null, "Jetski carving a turn", "Jetski turning, water spray", "4/3")),
+  g("jetski-1", "Jetski Adventures", img("/assets/jetski/jetski-turn", "A jetski carving a tight circle of white spray", "Jetski turning, water spray", "4/3", false)),
   g("video-1", "Ocean Experiences", { kind: "video", src: null, poster: img(null, "Video: a day at Floatopia", "Video poster frame", "16/9"), alt: "Video of a day at Floatopia Waves", brief: "30–60 s highlight video", aspect: "16/9", temporary: false }, "wide"),
-  g("marine-1", "Marine Life", img(null, "Fish under the cottage", "Underwater marine life", "1/1")),
-  g("cottage-2", "Floating Cottage", img("/assets/cottage/temp-cottage-aerial-2", "Cottage from above with its slide into the sea", "Cottage from above", "4/3", true)),
+  g("jetski-2", "Jetski Adventures", img("/assets/jetski/jetski-wake", "Riders on a jetski leaving a white wake, seen from above", "Jetski", "4/3", false)),
+  g("marine-1", "Marine Life", img("/assets/marine-life/fish-school-1", "A school of small fish in clear turquoise water", "Underwater marine life", "3/4", false)),
   g("paddle-4", "Watersports", img("/assets/watersports/temp-paddle-4", "Two guests sharing a paddle board", "Paddle boarding with friends", "3/4", true), "tall"),
-  g("guests-1", "Guests and Memories", img(null, "Group photo on the cottage deck", "Group photo (with consent)", "4/3")),
+  g("guests-1", "Guests and Memories", img("/assets/gallery/group-birthday", "A birthday group photo on the cottage deck", "Group photo (with consent)", "4/3", false)),
   g("ocean-1", "Ocean Experiences", img(null, "Calm sea at sunrise", "Sunrise over the water", "16/9"), "wide"),
   g("paddle-6", "Watersports", img("/assets/watersports/temp-paddle-6", "Paddle boarding near the cottage", "Paddle boarding", "3/4", true)),
   g("jetski-video", "Jetski Adventures", { kind: "video", src: null, poster: img(null, "Video: jetski ride", "Jetski video poster", "4/3"), alt: "Jetski ride video", brief: "Short jetski clip", aspect: "4/3", temporary: false }),
-  g("marine-2", "Marine Life", img(null, "Coral and fish while snorkeling", "Snorkeling view", "4/3")),
-  g("safety", "Floating Cottage", img("/assets/cottage/temp-life-jackets", "Life jackets ready on the cottage", "Safety gear", "4/3", true)),
-  g("guests-2", "Guests and Memories", img(null, "Friends jumping into the sea", "Guests jumping off the cottage", "3/4"), "tall"),
+  g("marine-2", "Marine Life", img("/assets/marine-life/fish-school-2", "Fish swimming through clear green-blue water", "Snorkeling view", "3/4", false)),
+  g("safety", "Floating Cottage", img("/assets/cottage/life-jackets-deck", "Life jackets laid out on the deck, ready for guests", "Safety gear", "3/4", false)),
+  g("guests-2", "Guests and Memories", img("/assets/gallery/group-deck-sea", "Laughing guests on the deck with the sea behind them", "Guests on the cottage", "3/4", false), "tall"),
+  g("snorkel-gear", "Watersports", img("/assets/watersports/snorkel-gear-board", "Snorkel masks and tubes on a paddle board", "Snorkel gear", "3/4", false)),
+  g("snorkel-uw", "Marine Life", img("/assets/watersports/snorkel-underwater", "Snorkeler under the surface", "Snorkeling", "16/9", false), "wide"),
+  g("swim-1", "Ocean Experiences", img("/assets/activities/swimming-by-the-cottage", "Guests floating in the sea beside the cottage", "Swimming by the cottage", "16/9", false), "wide"),
+  g("group-boards", "Guests and Memories", img("/assets/gallery/group-boat-boards", "A group on paddle boards beside a boat in shallow water", "Group on the water", "16/9", false), "wide"),
+  g("group-roof", "Guests and Memories", img("/assets/gallery/group-under-roof", "A large group under the cottage roof", "Group on the deck", "4/3", false)),
+  g("cottage-2", "Floating Cottage", img("/assets/cottage/cottage-aerial-group", "The cottage from a drone, guests seated along the edge of the deck", "Cottage from above", "16/9", false)),
   g("paddle-2", "Watersports", img("/assets/watersports/temp-paddle-2", "Paddle board on blue water", "Paddle board", "3/4", true)),
 ];

@@ -8,9 +8,10 @@ import { experiences } from "@/config/experiences";
 import { cottage, peso } from "@/config/pricing";
 import { business } from "@/config/business";
 import { seo } from "@/config/seo";
-import { ArrowRight, ArrowUpRight, Sun, Waves as WavesIcon, Sunset, Users, Waves, Compass, Anchor, Mountain } from "lucide-react";
+import { cottageInclusions } from "@/config/content";
+import { ArrowRight, ArrowUpRight, Sun, Ship, Waves as WavesIcon, Sunset, Users, Waves, Compass, Anchor, Mountain, Check } from "lucide-react";
 
-const preview = gallery.slice(0, 6);
+const preview = gallery.filter((g) => (g.kind === "image" ? g.src : g.poster.src)).slice(0, 6);
 const why = [
   { Icon: Anchor, title: "A cottage that actually floats", text: "Not a beachfront table with a sea view. You spend the day on the water itself." },
   { Icon: Waves, title: "The ocean is the activity", text: "Jetski, paddle boards and snorkel gear, right from your deck." },
@@ -19,55 +20,53 @@ const why = [
   { Icon: Mountain, title: "Samal Island all around you", text: `Island air and open water off ${business.location.area}, ${business.location.province}.` },
 ];
 ---
-<BaseLayout title={seo.home.title} description={seo.home.description} overlayHeader>
+<BaseLayout title={seo.home.title} description={seo.home.description}>
   <!-- ============ HERO ============ -->
-  <section class="relative isolate flex min-h-[100svh] items-end overflow-hidden bg-deep-950 text-white" aria-labelledby="hero-title">
-    <div class="absolute inset-0 -z-10" data-parallax="0.12">
-      <Media item={media["home.hero"]} fill priority sizes="100vw" />
-    </div>
-    <div class="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgb(4_24_43/0.6)_0%,rgb(4_24_43/0.1)_30%,rgb(4_24_43/0.35)_60%,rgb(4_24_43/0.9)_100%)]"></div>
-    <div class="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgb(4_24_43/0.7)_0%,rgb(4_24_43/0.25)_55%,transparent_80%)]"></div>
-
-    <div class="container-x pb-24 sm:pb-28 lg:pb-32">
-      <p class="eyebrow eyebrow-light hero-in" style="--d:0.1s">{business.location.area} · {business.location.province}</p>
-      <h1 id="hero-title" class="hero-in mt-6 max-w-[13ch] text-hero font-semibold" style="--d:0.2s">
-        Your Next Ocean Escape <span class="text-sun-400">Starts Here.</span>
-      </h1>
-      <div class="mt-8 grid items-end gap-8 lg:grid-cols-[1fr_auto]">
-        <p class="hero-in max-w-xl text-lg leading-relaxed text-white/85 sm:text-xl" style="--d:0.35s">
+  <section class="relative overflow-hidden bg-sand-50 pt-28 pb-16 sm:pt-32 lg:pb-24" aria-labelledby="hero-title">
+    <div class="container-x grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+      <div class="lg:col-span-7">
+        <div class="hero-in flex flex-wrap gap-2" style="--d:0.05s">
+          <span class="chip"><Sun size={15} className="text-sun-500" /> {cottage.startTime} – {cottage.endTime}</span>
+          <span class="chip">{business.location.area}</span>
+          <span class="chip"><Ship size={15} className="text-sea-600" /> Free boat from Bakhawan</span>
+        </div>
+        <h1 id="hero-title" class="hero-in mt-7 max-w-[14ch] text-hero" style="--d:0.15s">
+          Your next ocean escape <em>starts here.</em>
+        </h1>
+        <p class="hero-in mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl" style="--d:0.3s">
           Discover a different kind of island experience at Floatopia Waves. Relax on the water, explore the ocean, and create unforgettable memories on Samal Island.
         </p>
-        <div class="hero-in flex flex-wrap gap-3" style="--d:0.5s">
-          <a href="/booking" class="btn btn-primary">Book your experience <ArrowRight size={18} /></a>
-          <a href="#explore" class="btn btn-ghost-light">Explore Floatopia</a>
+        <div class="hero-in mt-9 flex flex-wrap items-center gap-3" style="--d:0.45s">
+          <a href="/booking" class="btn btn-primary">Check available dates <ArrowRight size={18} /></a>
+          <a href="#explore" class="btn btn-outline">Explore Floatopia</a>
         </div>
       </div>
+      <div class="hero-in relative lg:col-span-5" style="--d:0.25s">
+        <div class="arch postcard relative aspect-[4/4.7] overflow-hidden" data-parallax="0.04">
+          <Media item={media["home.hero"]} fill priority sizes="(min-width:1024px) 40vw, 100vw" />
+        </div>
+        <div class="sticker absolute -bottom-6 -left-2 size-32 sm:-left-10 sm:size-40" aria-label={`${peso(cottage.rate)} for up to ${cottage.includedGuests} guests`}>
+          <span><span class="block font-display text-[1.7rem] font-bold leading-none sm:text-[2.2rem]">{peso(cottage.rate)}</span><span class="mt-1 block text-xs font-bold sm:text-sm">up to {cottage.includedGuests} pax</span></span>
+        </div>
+        <svg class="absolute -top-6 -right-4 hidden w-28 text-sea-400 sm:block" viewBox="0 0 120 40" fill="none" aria-hidden="true"><path d="M2 20c10 0 10-14 20-14s10 14 20 14 10-14 20-14 10 14 20 14 10-14 20-14 10 14 16 14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+      </div>
     </div>
-
-    <div class="pointer-events-none absolute top-28 right-8 hidden flex-col items-end gap-1 text-right text-xs font-bold uppercase tracking-[0.2em] text-white/70 lg:flex">
-      <span>Day use</span>
-      <span class="font-display text-2xl tracking-normal text-white normal-case">{cottage.startTime} → {cottage.endTime}</span>
-    </div>
-
-    <a href="#explore" class="absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 text-[0.65rem] font-bold uppercase tracking-[0.3em] text-white/70 sm:flex" aria-label="Scroll to explore">
-      Scroll
-      <span class="relative h-10 w-px overflow-hidden bg-white/25"><span class="absolute inset-x-0 top-0 h-1/2 bg-sun-400 [animation:scroll-cue_2.2s_var(--ease-tide)_infinite]"></span></span>
-    </a>
   </section>
 
   <!-- ============ INTRO ============ -->
   <section id="explore" class="scroll-mt-16 py-24 sm:py-32" aria-labelledby="intro-title">
     <div class="container-x grid items-center gap-14 lg:grid-cols-12 lg:gap-20">
       <div class="reveal relative lg:col-span-6">
-        <Media item={media["home.intro"]} sizes="(min-width: 1024px) 50vw, 100vw" class="rounded-card" />
-        <div class="absolute -right-3 -bottom-8 w-56 rounded-2xl bg-sun-400 p-5 text-deep-900 shadow-lift sm:-right-8">
-          <p class="text-[0.68rem] font-extrabold uppercase tracking-[0.18em]">Day-use rate</p>
-          <p class="mt-1 font-display text-4xl font-bold">{peso(cottage.rate)}</p>
-          <p class="mt-1 text-sm font-semibold">Up to {cottage.includedGuests} guests</p>
+        <div class="postcard overflow-hidden rounded-card -rotate-2"><Media item={media["home.intro"]} sizes="(min-width: 1024px) 50vw, 100vw" /></div>
+        <div class="absolute -right-2 -bottom-10 w-60 rotate-2 rounded-2xl bg-white p-5 text-deep-900 shadow-lift ring-1 ring-sand-200 sm:-right-8">
+          <p class="font-display text-lg font-semibold italic text-sea-700">Included, always</p>
+          <ul class="mt-2 space-y-1.5 text-sm font-semibold">
+            {cottageInclusions.slice(0, 4).map((i) => <li class="flex gap-2"><Check size={16} className="mt-0.5 flex-none text-sea-600" />{i.title}</li>)}
+          </ul>
         </div>
       </div>
       <div class="lg:col-span-6">
-        <SectionHeading eyebrow="Welcome aboard" title="More Than Just a Floating Cottage." />
+        <SectionHeading eyebrow="Welcome aboard" title="More than just a <em>floating cottage.</em>" />
         <div class="reveal mt-6 space-y-5 text-lg leading-relaxed text-muted">
           <p>Floatopia Waves is a place to slow down and speed up, often on the same afternoon. One moment you're stretched out on the deck with the water moving gently below. The next you're on a jetski, a paddle board, or face-down in a snorkel mask.</p>
           <p>Arrive in the morning, spend the whole day surrounded by sea, and head home with sun on your shoulders. It's a small floating world of your own, just off Samal Island.</p>
@@ -83,9 +82,9 @@ const why = [
   </section>
 
   <!-- ============ MARQUEE ============ -->
-  <div class="overflow-hidden border-y border-deep-900/10 bg-foam-50 py-5" aria-hidden="true">
-    <div class="flex w-max [animation:marquee_38s_linear_infinite] gap-10 font-display text-3xl font-semibold whitespace-nowrap text-deep-900/80 sm:text-4xl">
-      {[0, 1].map(() => ["Float", "Ride", "Paddle", "Snorkel", "Sing", "Swim", "Repeat"].map((w) => <span class="flex items-center gap-10">{w}<span class="size-2 rounded-full bg-sea-400"></span></span>))}
+  <div class="-rotate-1 overflow-hidden bg-sea-600 py-4 text-white shadow-card" aria-hidden="true">
+    <div class="flex w-max [animation:marquee_38s_linear_infinite] gap-10 font-display text-3xl font-semibold italic whitespace-nowrap sm:text-4xl">
+      {[0, 1].map(() => ["Float", "Slide", "Jump", "Paddle", "Snorkel", "Grill", "Repeat"].map((w) => <span class="flex items-center gap-10">{w}<Sun size={22} className="text-sun-400" /></span>))}
     </div>
   </div>
 
@@ -125,7 +124,7 @@ const why = [
   </section>
 
   <!-- ============ YOUR DAY ============ -->
-  <section class="relative overflow-hidden bg-deep-900 py-24 text-white sm:py-32" aria-label="Your day on the water">
+  <section class="relative overflow-hidden rounded-t-[2.5rem] bg-sea-700 py-24 text-white sm:py-32" aria-label="Your day on the water">
     <div class="container-x">
       <SectionHeading light eyebrow="Your day on the water" title={`Morning to afternoon,<br class="hidden sm:block" /> on the water.`} intro={`Every booking is a day trip, ${cottage.startTime} to ${cottage.endTime}. Here's how your time on Floatopia unfolds.`} />
       <ol class="relative mt-16 grid gap-10 md:grid-cols-3 md:gap-6">
@@ -136,9 +135,9 @@ const why = [
           { Icon: Sunset, time: cottage.endTime, title: "Head back", text: "One last dip, one last group photo, then back to shore." },
         ].map(({ Icon, time, title, text }, i) => (
           <li class="reveal relative text-center" style={`transition-delay:${i * 120}ms`}>
-            <span class="relative mx-auto grid size-14 place-items-center rounded-full bg-deep-800 text-sun-400 ring-8 ring-deep-900"><Icon size={24} /></span>
+            <span class="relative mx-auto grid size-14 place-items-center rounded-full bg-sun-400 text-deep-900 ring-8 ring-sea-700"><Icon size={24} /></span>
             <p class="mt-6 font-display text-3xl font-semibold">{time}</p>
-            <h3 class="mt-1 text-sm font-bold uppercase tracking-[0.18em] text-sea-300">{title}</h3>
+            <h3 class="mt-1 text-sm font-bold uppercase tracking-[0.18em] text-sun-300">{title}</h3>
             <p class="mx-auto mt-3 max-w-xs text-white/70">{text}</p>
           </li>
         ))}
@@ -155,9 +154,9 @@ const why = [
       </div>
       <div class="mt-12 grid auto-rows-[180px] grid-cols-2 gap-3 sm:auto-rows-[220px] sm:gap-4 lg:grid-cols-4">
         {preview.map((p, i) => {
-          const span = ["col-span-2 row-span-2", "row-span-2", "", "col-span-2 lg:col-span-1", "", ""][i];
+          const span = ["col-span-2 row-span-2", "row-span-2", "", "", "lg:col-span-2", "lg:col-span-2"][i];
           return (
-            <a href={`/gallery#${p.id}`} class:list={["reveal group relative overflow-hidden rounded-2xl", span]} style={`transition-delay:${(i % 4) * 70}ms`} aria-label={`${p.alt} (open gallery)`}>
+            <a href={`/gallery#${p.id}`} class:list={["reveal group relative overflow-hidden rounded-[1.5rem] border-[5px] border-white shadow-card", span]} style={`transition-delay:${(i % 4) * 70}ms`} aria-label={`${p.alt} (open gallery)`}>
               <Media item={p} fill sizes="(min-width:1024px) 25vw, 50vw" tone={i % 2 ? "sea" : "deep"} posterOnly imgClass="transition duration-[1.2s] ease-(--ease-tide) group-hover:scale-105" />
               <span class="pointer-events-none absolute inset-0 bg-deep-950/0 transition group-hover:bg-deep-950/25"></span>
               <span class="pointer-events-none absolute bottom-3 left-3 translate-y-2 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-deep-900 opacity-0 transition group-hover:translate-y-0 group-hover:opacity-100">{p.category}</span>
@@ -169,7 +168,7 @@ const why = [
   </section>
 
   <!-- ============ WHY FLOATOPIA ============ -->
-  <section class="bg-foam-50 py-24 sm:py-32" aria-labelledby="why-title">
+  <section class="bg-sand-100 py-24 sm:py-32" aria-labelledby="why-title">
     <div class="container-x grid gap-14 lg:grid-cols-12">
       <div class="lg:col-span-4">
         <div class="lg:sticky lg:top-28">
@@ -177,11 +176,11 @@ const why = [
           <a href="/booking" class="btn btn-dark reveal mt-8">Check dates <ArrowRight size={16} /></a>
         </div>
       </div>
-      <ul class="grid gap-px overflow-hidden rounded-card bg-deep-900/10 sm:grid-cols-2 lg:col-span-8">
+      <ul class="grid gap-4 sm:grid-cols-2 lg:col-span-8">
         {why.map(({ Icon, title, text }, i) => (
-          <li class:list={["reveal bg-white p-8 sm:p-10", i === why.length - 1 && why.length % 2 === 1 && "sm:col-span-2"]}>
-            <Icon size={26} className="text-sea-500" />
-            <h3 class="mt-6 text-xl font-semibold">{title}</h3>
+          <li class:list={["reveal card p-7 sm:p-8", i === why.length - 1 && why.length % 2 === 1 && "sm:col-span-2"]} style={`transition-delay:${(i % 2) * 80}ms`}>
+            <span class="grid size-12 place-items-center rounded-full border-2 border-deep-900 bg-sun-300 text-deep-900"><Icon size={22} /></span>
+            <h3 class="mt-5 text-xl">{title}</h3>
             <p class="mt-2 leading-relaxed text-muted">{text}</p>
           </li>
         ))}
