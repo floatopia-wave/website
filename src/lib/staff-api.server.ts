@@ -99,7 +99,7 @@ const mock = (() => {
     const sent = i % 4 === 0 ? total : 2000;
     const date = add(today, [2, 3, 0, 0, 9, -6, 5, 14, 3, 7][i]!);
     return {
-      reference: `FWW-${date.slice(5, 7)}${date.slice(8, 10)}${date.slice(2, 4)}-DEMO${i}`,
+      origin: "website", reference: `FWW-${date.slice(5, 7)}${date.slice(8, 10)}${date.slice(2, 4)}-DEMO${i}`,
       createdAt: new Date(Date.now() - (10 - i) * 7200e3).toISOString(),
       date, status: statuses[i]!, paymentStatus: statuses[i] === PENDING ? "Pending Verification" : statuses[i] === "Rejected" ? "Rejected" : "Verified",
       name, mobile: `0917${String(1234567 + i * 111).padStart(7, "0")}`, email: i % 2 ? "" : `${name.split(" ")[0]!.toLowerCase()}@example.com`,
@@ -110,13 +110,27 @@ const mock = (() => {
       reviewedAt: statuses[i] === PENDING ? "" : new Date(Date.now() - 3600e3).toISOString(), extraGuests: extra, extraGuestsTotal: extra * 100, items,
     };
   });
+  const calRows: [number, string, string, string, number, number, string, string][] = [
+    [0, "Sitti Asan", "09465673471", "34150", 4500, 2000, "GCash", "Confirmed"],
+    [2, "Walk-in", "", "", 4500, 4500, "Cash", "Confirmed"],
+    [4, "Mary Grace Ceniza", "09094564436", "94043", 4500, 2000, "GCash", "Confirmed"],
+    [4, "Family", "", "", 0, 0, "Free", "Confirmed"],
+    [9, "Rowel Biale", "09076786172", "7900", 4500, 2000, "GCash", "Pending"],
+  ];
+  calRows.forEach(([d, name, mobile, ref, rate, paid, method, status], i) => bookings.push({
+    origin: "calendar", reference: `CAL-ROW-${40 + i}`, legacyRow: 40 + i, createdAt: "", date: add(today, d), status, paymentStatus: "",
+    name, mobile, email: "", facebook: "", guests: null, cottageRate: rate, rentals: "", rentalsTotal: null, total: rate, depositDue: null,
+    amountSent: paid, balance: Math.max(0, rate - paid), paymentMethod: method, paymentReference: ref, paymentDate: "", hasProof: false,
+    source: "Existing calendar", staffNotes: "", reviewedBy: "", reviewedAt: "", extraGuests: null, extraGuestsTotal: null, items: [],
+  }));
   const blockedRows: CalendarResponse["blockedRows"] = [{ date: add(today, 11), cottages: null, reason: "Maintenance" }];
-  const legacy: Record<string, number> = { [add(today, 2)]: 1, [add(today, 4)]: 2, [add(today, 9)]: 1 };
+  const legacy: Record<string, number> = {};
+  for (const b of bookings) if (b.origin === "calendar" && isBlocking(b.status)) legacy[b.date] = (legacy[b.date] ?? 0) + 1;
   const log: LogEntry[] = [{ at: new Date().toISOString(), action: "staffLogin", reference: "", result: "signed_in", detail: "owner@demo.test" }];
   const note = (action: string, reference: string, result: string, detail: string) => log.unshift({ at: new Date().toISOString(), action, reference, result, detail });
   const taken = () => {
     const t: Record<string, number> = {};
-    for (const b of bookings) if (isBlocking(b.status)) t[b.date] = (t[b.date] ?? 0) + 1;
+    for (const b of bookings) if (b.origin !== "calendar" && isBlocking(b.status)) t[b.date] = (t[b.date] ?? 0) + 1;
     for (const r of blockedRows) t[r.date] = (t[r.date] ?? 0) + (r.cottages ?? 2);
     for (const [d, n] of Object.entries(legacy)) t[d] = (t[d] ?? 0) + n;
     return t;
@@ -140,7 +154,7 @@ const mock = (() => {
       };
     },
     update(s: Session, u: BookingUpdate): ApiResult<{ booking: StaffBooking }> {
-      const b = bookings.find((x) => x.reference === u.reference);
+      const b = bookings.find((x) => x.reference === u.reference && x.origin !== "calendar");
       if (!b) return { ok: false, status: 404, error: "Not found.", code: "not_found" };
       if (b.status !== u.expectedStatus) return { ok: false, status: 409, error: `Someone else already changed this booking to ${b.status}. Refresh to see the latest.`, code: "conflict", data: { booking: b } };
       if (u.status && u.status !== b.status) {
@@ -157,7 +171,7 @@ const mock = (() => {
     },
     calendar(): CalendarResponse {
       const website: Record<string, number> = {};
-      for (const b of bookings) if (isBlocking(b.status)) website[b.date] = (website[b.date] ?? 0) + 1;
+      for (const b of bookings) if (b.origin !== "calendar" && isBlocking(b.status)) website[b.date] = (website[b.date] ?? 0) + 1;
       const blocked: Record<string, number> = {};
       for (const r of blockedRows) blocked[r.date] = (blocked[r.date] ?? 0) + (r.cottages ?? 2);
       return { cottages: 2, today: manila(), website, blocked, legacy: { ...legacy }, legacyError: "", blockedRows: structuredClone(blockedRows) };

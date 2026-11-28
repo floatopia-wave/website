@@ -184,6 +184,7 @@ function Shell({ user, setUser, demo }: { user: StaffUser; setUser: (u: StaffUse
 
       <main className="mx-auto max-w-6xl px-4 py-5">
         {error && <div className="no-print mb-4"><Alert>{error} <button className="ml-2 font-bold underline" onClick={() => void load()}>Try again</button></Alert></div>}
+        {data?.legacyError && <div className="no-print mb-4"><Alert kind="info">{data.legacyError} Only website bookings are shown right now.</Alert></div>}
         {tab === "calendar" ? <CalendarView user={user} bookings={data?.bookings ?? []} onOpen={setOpenRef} />
           : tab === "activity" ? <ActivityLog />
           : !data ? (loading ? <Loading label="Loading bookings…" /> : null)

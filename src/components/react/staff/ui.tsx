@@ -10,7 +10,14 @@ const TONES: Record<string, string> = {
   completed: "bg-deep-900/5 text-muted ring-deep-900/15",
   cancelled: "bg-red-50 text-red-700 ring-red-200",
   rejected: "bg-red-50 text-red-700 ring-red-200",
+  "no show": "bg-red-50 text-red-700 ring-red-200",
+  "paid and done": "bg-deep-900/5 text-muted ring-deep-900/15",
+  pending: "bg-sun-300/70 text-deep-900 ring-sun-500/60",
 };
+
+export function CalendarTag() {
+  return <span className="inline-flex items-center rounded-full bg-deep-600/10 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-deep-700">Existing calendar</span>;
+}
 
 export function StatusBadge({ status }: { status: string }) {
   const t = TONES[status.trim().toLowerCase()] ?? "bg-white text-deep-900 ring-deep-900/15";

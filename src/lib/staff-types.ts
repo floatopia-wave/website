@@ -34,6 +34,9 @@ export type StaffBooking = {
   extraGuests: number | null;
   extraGuestsTotal: number | null;
   items: BookingItem[];
+  /** "calendar" = read-only row from the existing Floatopia Waves Calendar sheet. */
+  origin?: "website" | "calendar";
+  legacyRow?: number;
 };
 
 export type StaffSettings = { cottages: number; startTime: string; endTime: string; timezone: string; today: string };
@@ -44,6 +47,8 @@ export type BookingsResponse = {
   statuses: string[];
   paymentStatuses: string[];
   settings: StaffSettings;
+  legacyError?: string;
+  legacySkipped?: number;
 };
 
 export type CalendarResponse = {
@@ -70,3 +75,7 @@ export type BookingUpdate = {
 export const BLOCKING_STATUSES = ["", "pending", "pending payment verification", "confirmed", "upcoming", "checked in"];
 export const isBlocking = (s: string) => BLOCKING_STATUSES.includes(s.trim().toLowerCase());
 export const PENDING = "Pending Payment Verification";
+export const fromCalendar = (b: { origin?: string }) => b.origin === "calendar";
+/** Expected on the day: website bookings holding a cottage, or existing-calendar rows not cancelled / no-show. */
+export const expected = (b: StaffBooking) =>
+  fromCalendar(b) ? !/cancel|reject|no.?show|resched/i.test(b.status) : isBlocking(b.status);

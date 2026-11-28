@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Download, Search } from "lucide-react";
-import { isBlocking, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
+import { fromCalendar, isBlocking, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
 import { csvDownload, fmtDate, fmtDateTime, peso } from "./lib";
-import { Button, Card, inputCls, inlineInputCls, PayBadge, StatusBadge } from "./ui";
+import { Button, CalendarTag, Card, inputCls, inlineInputCls, PayBadge, StatusBadge } from "./ui";
 import { BookingRow } from "./Overview";
 
 type When = "upcoming" | "past" | "all";
@@ -13,6 +13,7 @@ export default function Bookings({ data, onOpen, initialFilter, onFilterUsed }: 
   const [status, setStatus] = useState<string>("all");
   const [when, setWhen] = useState<When>("upcoming");
   const [sort, setSort] = useState<Sort>("date-asc");
+  const [origin, setOrigin] = useState<"all" | "website" | "calendar">("all");
   useEffect(() => {
     if (!initialFilter) return;
     if (initialFilter === "pending") { setStatus(PENDING); setWhen("all"); }
@@ -25,6 +26,8 @@ export default function Bookings({ data, onOpen, initialFilter, onFilterUsed }: 
     const needle = q.trim().toLowerCase();
     const digits = needle.replace(/\D/g, "");
     const list = data.bookings.filter((b) => {
+      if (origin === "website" && fromCalendar(b)) return false;
+      if (origin === "calendar" && !fromCalendar(b)) return false;
       if (when === "upcoming" && b.date < today) return false;
       if (when === "past" && b.date >= today) return false;
       if (status === "active" && !isBlocking(b.status)) return false;
@@ -40,7 +43,7 @@ export default function Bookings({ data, onOpen, initialFilter, onFilterUsed }: 
       "added-asc": (a, b) => a.createdAt.localeCompare(b.createdAt),
     };
     return list.sort(by[sort]);
-  }, [data.bookings, q, status, when, sort, today]);
+  }, [data.bookings, q, status, when, sort, today, origin]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
@@ -49,8 +52,8 @@ export default function Bookings({ data, onOpen, initialFilter, onFilterUsed }: 
   }, [data.bookings]);
 
   const exportCsv = () => csvDownload(`floatopia-bookings-${today}.csv`, [
-    ["Reference", "Booking date", "Status", "Payment status", "Name", "Mobile", "Email", "Guests", "Rentals", "Total", "Amount sent", "Balance", "Payment method", "Payment ref", "Created", "Staff notes", "Reviewed by"],
-    ...rows.map((b) => [b.reference, b.date, b.status, b.paymentStatus, b.name, b.mobile, b.email, b.guests ?? "", b.rentals, b.total ?? "", b.amountSent ?? "", b.balance ?? "", b.paymentMethod, b.paymentReference, fmtDateTime(b.createdAt), b.staffNotes, b.reviewedBy]),
+    ["Source", "Reference", "Booking date", "Status", "Payment status", "Name", "Mobile", "Email", "Guests", "Rentals", "Total", "Amount sent", "Balance", "Payment method", "Payment ref", "Created", "Staff notes", "Reviewed by"],
+    ...rows.map((b) => [fromCalendar(b) ? "Existing calendar" : "Website", b.reference, b.date, b.status, b.paymentStatus, b.name, b.mobile, b.email, b.guests ?? "", b.rentals, b.total ?? "", b.amountSent ?? "", b.balance ?? "", b.paymentMethod, b.paymentReference, fmtDateTime(b.createdAt), b.staffNotes, b.reviewedBy]),
   ]);
 
   const chip = (value: string, label: string, n?: number) => (
@@ -82,6 +85,11 @@ export default function Bookings({ data, onOpen, initialFilter, onFilterUsed }: 
           <option value="past">Past dates</option>
           <option value="all">All dates</option>
         </select>
+        <select className={inlineInputCls} value={origin} onChange={(e) => setOrigin(e.target.value as typeof origin)} aria-label="Source">
+          <option value="all">Website + existing calendar</option>
+          <option value="website">Website bookings only</option>
+          <option value="calendar">Existing calendar only</option>
+        </select>
         <select className={inlineInputCls} value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
           <option value="date-asc">Booking date, soonest first</option>
           <option value="date-desc">Booking date, latest first</option>
@@ -106,12 +114,12 @@ export default function Bookings({ data, onOpen, initialFilter, onFilterUsed }: 
               <tr key={b.reference} onClick={() => onOpen(b.reference)} className="cursor-pointer hover:bg-foam-100">
                 <td className="px-4 py-3 whitespace-nowrap">{fmtDate(b.date)}</td>
                 <td className="px-4 py-3"><button className="text-left font-bold hover:underline" onClick={(e) => { e.stopPropagation(); onOpen(b.reference); }}>{b.name}</button><div className="text-xs text-muted">{b.mobile}</div></td>
-                <td className="px-4 py-3"><StatusBadge status={b.status} /></td>
+                <td className="px-4 py-3"><div className="flex flex-col items-start gap-1"><StatusBadge status={b.status} />{fromCalendar(b) && <CalendarTag />}</div></td>
                 <td className="px-4 py-3"><PayBadge status={b.paymentStatus} /><div className="text-xs text-muted">{b.paymentMethod}</div></td>
                 <td className="px-4 py-3 text-right">{b.guests ?? "—"}</td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">{peso(b.total)}</td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">{b.balance ? peso(b.balance) : "—"}</td>
-                <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{b.reference}</td>
+                <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{fromCalendar(b) ? (b.reference.startsWith("CAL-ROW-") ? `Sheet row ${b.legacyRow}` : b.reference) : b.reference}</td>
               </tr>
             ))}
             {!rows.length && <tr><td colSpan={8} className="px-4 py-6 text-muted">No bookings match.</td></tr>}

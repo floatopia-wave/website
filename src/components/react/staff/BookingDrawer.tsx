@@ -1,12 +1,42 @@
 import { useEffect, useState } from "react";
 import { Check, ExternalLink, FileImage, Phone, X as XIcon } from "lucide-react";
-import { isBlocking, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
+import { fromCalendar, isBlocking, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
 import { api, ApiError, fetchProof, fmtDate, fmtDateTime, peso, safeFacebook, telLink } from "./lib";
-import { Alert, Button, Drawer, Field, inputCls, PayBadge, Spinner, StatusBadge } from "./ui";
+import { Alert, Button, CalendarTag, Drawer, Field, inputCls, PayBadge, Spinner, StatusBadge } from "./ui";
 
 type Props = { booking: StaffBooking; data: BookingsResponse; onClose: () => void; onChanged: (b: StaffBooking) => void; onReload: () => Promise<void> };
 
-export default function BookingDrawer({ booking: b, data, onClose, onChanged, onReload }: Props) {
+export default function BookingDrawer(props: Props) {
+  return fromCalendar(props.booking) ? <CalendarBooking b={props.booking} onClose={props.onClose} /> : <WebsiteBooking {...props} />;
+}
+
+/** Read-only view of a row from the existing Floatopia Waves Calendar sheet. */
+function CalendarBooking({ b, onClose }: { b: StaffBooking; onClose: () => void }) {
+  return (
+    <Drawer open onClose={onClose}
+      title={<><div className="flex flex-wrap items-center gap-2"><h2 className="font-display text-xl font-semibold">{b.name || "No name"}</h2><StatusBadge status={b.status} /><CalendarTag /></div>
+        <div className="mt-0.5 text-xs text-muted">Floatopia Waves Calendar · Bookings tab, row {b.legacyRow}</div></>}>
+      <div className="space-y-5">
+        <Alert kind="info">This booking came in through your existing system (Messenger, walk-in or the old form). It's shown here so you see every group in one place. To change it, edit row {b.legacyRow} in the Floatopia Waves Calendar sheet.</Alert>
+        <section className="rounded-2xl bg-white p-4 ring-1 ring-sand-200">
+          <div className="font-display text-lg font-semibold">{fmtDate(b.date)}</div>
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+            <dt className="text-muted">Contact</dt>
+            <dd>{b.mobile ? (/^[\d+\s]{10,}$/.test(b.mobile) ? <a className="inline-flex items-center gap-1 font-semibold text-sea-700 underline" href={telLink(b.mobile)}><Phone size={14} />{b.mobile}</a> : b.mobile) : "—"}</dd>
+            <dt className="text-muted">Booking rate</dt><dd>{peso(b.cottageRate)}</dd>
+            <dt className="text-muted">Downpayment</dt><dd>{peso(b.amountSent)}</dd>
+            <dt className="text-muted">Balance</dt><dd className="font-bold">{peso(b.balance)}</dd>
+            <dt className="text-muted">Paid via</dt><dd>{b.paymentMethod || "—"}</dd>
+            <dt className="text-muted">Transaction ref</dt><dd className="font-mono">{b.paymentReference || "—"}</dd>
+            {!b.reference.startsWith("CAL-ROW-") && <><dt className="text-muted">Booking ID</dt><dd className="font-mono">{b.reference}</dd></>}
+          </dl>
+        </section>
+      </div>
+    </Drawer>
+  );
+}
+
+function WebsiteBooking({ booking: b, data, onClose, onChanged, onReload }: Props) {
   const [status, setStatus] = useState(b.status);
   const [payment, setPayment] = useState(b.paymentStatus);
   const [notes, setNotes] = useState(b.staffNotes);

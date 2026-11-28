@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
-import { isBlocking, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
+import { expected, fromCalendar, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
 import { addDays, fmtDate, peso } from "./lib";
-import { Card, Kpi, StatusBadge } from "./ui";
+import { CalendarTag, Card, Kpi, StatusBadge } from "./ui";
 
 export function BookingRow({ b, onOpen, showDate = true }: { b: StaffBooking; onOpen: (ref: string) => void; showDate?: boolean }) {
   return (
@@ -10,9 +10,10 @@ export function BookingRow({ b, onOpen, showDate = true }: { b: StaffBooking; on
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-bold">{b.name}</span>
           <StatusBadge status={b.status} />
+          {fromCalendar(b) && <CalendarTag />}
         </div>
         <div className="mt-0.5 text-sm text-muted">
-          {showDate && <>{fmtDate(b.date)} · </>}{b.guests ?? "?"} guests · {peso(b.total)}{b.balance ? ` · ${peso(b.balance)} due` : ""}
+          {showDate && <>{fmtDate(b.date)} · </>}{b.guests != null ? `${b.guests} guests · ` : ""}{peso(b.total)}{b.balance ? ` · ${peso(b.balance)} due` : ""}
         </div>
       </div>
       <ChevronRight size={18} className="shrink-0 text-muted" />
@@ -35,15 +36,15 @@ export function List({ title, items, empty, onOpen, showDate, action }: { title:
 export default function Overview({ data, onOpen, onShow }: { data: BookingsResponse; onOpen: (r: string) => void; onShow: (filter: string) => void }) {
   const today = data.settings.today;
   const week = addDays(today, 7);
-  const active = data.bookings.filter((b) => isBlocking(b.status));
+  const active = data.bookings.filter(expected);
   const pending = data.bookings.filter((b) => b.status === PENDING).sort((a, b) => a.date.localeCompare(b.date));
   const todays = active.filter((b) => b.date === today);
   const next7 = active.filter((b) => b.date > today && b.date <= week).sort((a, b) => a.date.localeCompare(b.date));
-  const upcoming = active.filter((b) => b.date >= today && b.status !== PENDING);
+  const upcoming = active.filter((b) => b.date >= today && b.status !== PENDING && !/pending/i.test(b.status));
   const toCollect = upcoming.reduce((s, b) => s + (b.balance ?? 0), 0);
   const guestsToday = todays.reduce((s, b) => s + (b.guests ?? 0), 0);
   const month = today.slice(0, 7);
-  const deposits = data.bookings.filter((b) => b.createdAt.slice(0, 7) === month && ["confirmed", "upcoming", "checked in", "completed"].includes(b.status.toLowerCase())).reduce((s, b) => s + (b.amountSent ?? 0), 0);
+  const deposits = data.bookings.filter((b) => !fromCalendar(b) && b.createdAt.slice(0, 7) === month && ["confirmed", "upcoming", "checked in", "completed"].includes(b.status.toLowerCase())).reduce((s, b) => s + (b.amountSent ?? 0), 0);
 
   return (
     <div className="space-y-5">
@@ -53,8 +54,8 @@ export default function Overview({ data, onOpen, onShow }: { data: BookingsRespo
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi tone={pending.length ? "sun" : "plain"} label="Payment checks" value={pending.length} hint={pending.length ? "Waiting for you" : "All caught up"} onClick={() => onShow("pending")} />
-        <Kpi tone="sea" label="Today" value={`${todays.length}/${data.settings.cottages}`} hint={`${guestsToday} guests`} />
-        <Kpi label="Next 7 days" value={next7.length} hint="Bookings holding a cottage" onClick={() => onShow("upcoming")} />
+        <Kpi tone="sea" label="Today" value={`${todays.length}/${data.settings.cottages}`} hint={guestsToday ? `${guestsToday} guests (website)` : `${todays.length} group${todays.length === 1 ? "" : "s"}`} />
+        <Kpi label="Next 7 days" value={next7.length}  hint="Website + existing calendar" onClick={() => onShow("upcoming")} />
         <Kpi label="Balance to collect" value={peso(toCollect)} hint={`Received this month: ${peso(deposits)}`} />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
