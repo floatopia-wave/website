@@ -51,6 +51,8 @@
 
 @layer base {
   html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+  /* Tailwind 4 resets buttons to the default cursor; clickable things should look clickable. */
+  button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   body {
     @apply bg-white font-sans text-ink antialiased;
     font-feature-settings: "ss01";
@@ -74,7 +76,7 @@
   .container-x { @apply mx-auto w-full max-w-[1240px] px-5 sm:px-8; }
 
   .eyebrow {
-    @apply inline-flex items-center gap-3 text-[0.72rem] font-bold uppercase tracking-[0.22em] text-sea-600;
+    @apply inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[0.2em] text-sea-700;
   }
   .eyebrow::before {
     content: ""; width: 28px; height: 8px; flex: none;
@@ -93,9 +95,11 @@
   .btn-dark { @apply bg-deep-900 text-white hover:-translate-y-0.5 hover:bg-deep-700; }
   .btn-outline { @apply border border-deep-900/20 text-deep-900 hover:border-deep-900 hover:bg-deep-900 hover:text-white; }
   .btn-sm { @apply min-h-10 px-4 text-xs; }
+  /* Thumb-sized targets on touch screens (WCAG 2.5.5 / 44px guidance). */
+  @media (pointer: coarse) { .btn-sm { min-height: 2.75rem; } }
 
   .link-arrow {
-    @apply inline-flex items-center gap-1.5 text-sm font-bold text-deep-900 underline decoration-sea-400 decoration-2 underline-offset-[6px] transition-colors hover:text-sea-700 hover:decoration-sun-400;
+    @apply inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-deep-900 underline decoration-sea-400 decoration-2 underline-offset-[6px] transition-colors hover:text-sea-700 hover:decoration-sun-400;
   }
 
   /* Cards */

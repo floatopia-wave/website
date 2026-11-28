@@ -28,10 +28,10 @@ const socials = [
 
     <nav aria-label="Footer" class="md:col-span-3">
       <h2 class="text-xs font-bold uppercase tracking-[0.2em] text-sea-300">Explore</h2>
-      <ul class="mt-5 space-y-3 text-sm">
-        <li><a href="/" class="text-white/75 hover:text-white">Home</a></li>
-        {nav.map((n) => <li><a href={n.href} class="text-white/75 hover:text-white">{n.label}</a></li>)}
-        <li><a href={bookHref} class="text-white/75 hover:text-white">Booking</a></li>
+      <ul class="mt-5 space-y-1 text-sm">
+        <li><a href="/" class="inline-block py-1.5 text-white/75 hover:text-white">Home</a></li>
+        {nav.map((n) => <li><a href={n.href} class="inline-block py-1.5 text-white/75 hover:text-white">{n.label}</a></li>)}
+        <li><a href={bookHref} class="inline-block py-1.5 text-white/75 hover:text-white">Booking</a></li>
       </ul>
     </nav>
 

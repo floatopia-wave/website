@@ -225,12 +225,12 @@ export default function BookingApp({ messengerUrl }: Props) {
       )}
 
       {/* Progress */}
-      <ol className="mb-8 grid grid-cols-5 gap-2" aria-label="Booking steps">
+      <ol className="mb-5 grid grid-cols-5 gap-2 sm:mb-8" aria-label="Booking steps">
         {STEPS.map((s, i) => (
           <li key={s} aria-current={i === step ? "step" : undefined}>
-            <button type="button" disabled={i >= step || busy} onClick={() => goto(i)} className="group w-full text-left disabled:cursor-default">
+            <button type="button" disabled={i >= step || busy} onClick={() => goto(i)} className="group -my-3 w-full py-3 text-left disabled:cursor-default sm:my-0 sm:py-0">
               <span className={`block h-1.5 rounded-full transition-colors ${i < step ? "bg-sea-500" : i === step ? "bg-sun-400" : "bg-deep-900/10"}`} />
-              <span className={`mt-2 hidden text-xs font-bold uppercase tracking-[0.14em] sm:block ${i === step ? "text-deep-900" : i < step ? "text-sea-700 group-hover:underline" : "text-deep-900/35"}`}>{i + 1}. {s}</span>
+              <span className={`mt-2 hidden text-xs font-bold uppercase tracking-[0.14em] sm:block ${i === step ? "text-deep-900" : i < step ? "text-sea-700 group-hover:underline" : "text-deep-900/55"}`}>{i + 1}. {s}</span>
             </button>
           </li>
         ))}

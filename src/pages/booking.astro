@@ -8,19 +8,20 @@ import { ShieldCheck, CalendarCheck, Receipt } from "lucide-react";
 const msg = messengerLink("Hi Floatopia! I have a question about booking.");
 ---
 <BaseLayout title={seo.booking.title} description={seo.booking.description} hideBookingBar>
-  <section class="bg-foam-50 pt-32 pb-24 sm:pt-36">
+  <section class="bg-foam-50 pt-24 pb-24 sm:pt-36">
     <div class="container-x">
       <div class="max-w-3xl">
         <p class="eyebrow">Book your day</p>
-        <h1 class="mt-4 text-display font-semibold">Reserve your day on the water.</h1>
-        <p class="mt-4 text-lg text-muted">{peso(cottage.rate)} for up to {cottage.includedGuests} guests (+{peso(cottage.extraGuestFee)} per extra guest) · {cottage.startTime} to {cottage.endTime}</p>
-        <ul class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-deep-900/80">
+        <h1 class="mt-3 text-[2.25rem] leading-[1.05] font-semibold sm:mt-4 sm:text-display">Reserve your day on the water.</h1>
+        <p class="mt-3 text-base text-muted sm:mt-4 sm:text-lg">{peso(cottage.rate)} for up to {cottage.includedGuests} guests (+{peso(cottage.extraGuestFee)} per extra guest) · {cottage.startTime} to {cottage.endTime}</p>
+        <p class="mt-3 flex items-center gap-2 text-sm font-semibold text-deep-900/80 sm:hidden"><ShieldCheck size={16} className="text-sea-600" /> Live availability · verified by our team</p>
+        <ul class="mt-6 hidden flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-deep-900/80 sm:flex">
           <li class="flex items-center gap-2"><CalendarCheck size={18} className="text-sea-500" /> Live availability</li>
           <li class="flex items-center gap-2"><Receipt size={18} className="text-sea-500" /> Instant booking reference</li>
           <li class="flex items-center gap-2"><ShieldCheck size={18} className="text-sea-500" /> Every booking verified by our team</li>
         </ul>
       </div>
-      <div class="mt-10">
+      <div class="mt-6 sm:mt-10">
         <BookingApp client:load messengerUrl={msg} />
         <noscript><p class="card mt-6 p-6">Online booking needs JavaScript. {msg ? <a class="underline" href={msg}>Message us on Messenger</a> : "Please contact us"} to book.</p></noscript>
       </div>

@@ -17,8 +17,8 @@ const ymd = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(
 const styles: Record<DayStatus, string> = {
   available: "bg-white text-deep-900 ring-1 ring-deep-900/10 hover:ring-2 hover:ring-sea-400",
   partial: "bg-sun-300/45 text-deep-900 ring-1 ring-sun-500/40 hover:ring-2 hover:ring-sun-500",
-  full: "bg-deep-900/[0.04] text-deep-900/30 line-through cursor-not-allowed",
-  past: "text-deep-900/20 cursor-not-allowed",
+  full: "bg-deep-900/[0.06] text-deep-900/45 line-through cursor-not-allowed",
+  past: "text-deep-900/30 cursor-not-allowed",
 };
 const label: Record<DayStatus, string> = { available: "available", partial: "1 cottage left", full: "fully booked", past: "past date" };
 
@@ -54,7 +54,7 @@ export default function Calendar({ today, taken, cottages, selected, onSelect, m
       </div>
 
       <div className="mt-5 grid grid-cols-7 gap-1.5 text-center sm:gap-2" role="grid" aria-label={`Availability for ${monthName}`}>
-        {WEEK.map((d) => <div key={d} className="pb-1 text-[0.68rem] font-bold uppercase tracking-[0.12em] text-muted" role="columnheader">{d}</div>)}
+        {WEEK.map((d) => <div key={d} className="pb-1 text-xs font-bold uppercase tracking-[0.08em] text-muted" role="columnheader">{d}</div>)}
         {cells.map((d, i) => {
           if (d === null) return <div key={`e${i}`} />;
           const key = ymd(y, m, d);
@@ -70,10 +70,11 @@ export default function Calendar({ today, taken, cottages, selected, onSelect, m
               aria-pressed={isSel}
               aria-label={`${new Date(Date.UTC(y, m, d)).toLocaleDateString("en-PH", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}, ${st === "partial" ? partialLabel : label[st]}`}
               onClick={() => onSelect(key)}
-              className={`relative flex aspect-square flex-col items-center justify-center rounded-xl text-sm font-semibold transition sm:text-base ${isSel ? "bg-deep-900 text-white ring-2 ring-deep-900" : styles[st]} ${key === today && !isSel ? "font-extrabold underline decoration-sea-400 decoration-2 underline-offset-4" : ""}`}
+              className={`relative flex min-h-12 flex-col sm:aspect-square sm:min-h-0 items-center justify-center rounded-xl text-sm font-semibold transition sm:text-base ${isSel ? "bg-deep-900 text-white ring-2 ring-deep-900" : styles[st]} ${key === today && !isSel ? "font-extrabold underline decoration-sea-400 decoration-2 underline-offset-4" : ""}`}
             >
               {d}
-              {st === "partial" && !isSel && <span className="absolute bottom-1 hidden text-[0.55rem] font-bold uppercase tracking-wide text-deep-900/70 sm:block">{partialLabel}</span>}
+              {st === "partial" && !isSel && <span aria-hidden="true" className="absolute bottom-1.5 size-1.5 rounded-full bg-sun-500 sm:hidden" />}
+              {st === "partial" && !isSel && <span className="absolute bottom-1 hidden text-[0.6rem] font-bold uppercase tracking-wide text-deep-900/75 sm:block">{partialLabel}</span>}
             </button>
           );
         })}
