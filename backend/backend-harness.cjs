@@ -1,9 +1,9 @@
-const fs=require('fs'), vm=require('vm');
+const fs=require('fs'), vm=require('vm'), crypto=require('crypto'); const CACHE={};
 const src=fs.readFileSync(require('path').join(__dirname,'website-booking-backend.gs'),'utf8');
 function mkSheet(rows){return {rows, getLastRow(){return this.rows.length}, getLastColumn(){return Math.max(1,...this.rows.map(r=>r.length))},
  getRange(r,c,nr=1,nc=1){const sh=this;return {setValue(v){(sh.rows[r-1]=sh.rows[r-1]||[])[c-1]=v},getValue(){return (sh.rows[r-1]||[])[c-1]},getValues(){const out=[];for(let i=0;i<nr;i++){const row=sh.rows[r-1+i]||[];out.push(Array.from({length:nc},(_,j)=>row[c-1+j]===undefined?'':row[c-1+j]))}return out},
-  setValues(v){v.forEach((row,i)=>{sh.rows[r-1+i]=row})}}},
- appendRow(r){this.rows.push(r)}}}
+  setValues(v){v.forEach((row,i)=>{const t=(sh.rows[r-1+i]=sh.rows[r-1+i]||[]);row.forEach((x,j)=>{t[c-1+j]=x})})}}},
+ appendRow(r){this.rows.push(r)}, deleteRow(n){this.rows.splice(n-1,1)}}}
 const today=new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
 const add=(n)=>new Date(Date.parse(today+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
 const D1=add(5), D2=add(6), D3=add(7);
@@ -11,7 +11,7 @@ const tabs={
  'Config':mkSheet([['Key','Value'],['cottages',2],['rate',4500],['maxGuests',45],['deposit',2000],['startTime','8:00 AM'],['endTime','4:00 PM'],['timezone','Asia/Manila'],['maxAdvanceDays',365],['bookingsOpen','TRUE'],['legacyCheckEnabled','TRUE'],['legacyCalendarSheetId','OLD'],['telegramEnabled','FALSE']]),
  'Rentals':mkSheet([['ID'],['jetski','Jetski',7000,'hour',4,'TRUE'],['snorkel','Snorkel',150,'day',20,'TRUE'],['drone','Drone',500,'session',4,'FALSE']]),
  'Payment Accounts':mkSheet([['M'],['GCash','GCash','J','09533773225','TRUE'],['PNB','PNB','T','401810021247','TRUE']]),
- 'Bookings':mkSheet([['Reference']]),'Booking Items':mkSheet([['R']]),'Blocked Dates':mkSheet([['D'],[D3,'','typhoon']]),'Activity Log':mkSheet([['T']]),
+ 'Bookings':mkSheet([['Reference']]),'Booking Items':mkSheet([['R']]),'Blocked Dates':mkSheet([['D'],[D3,'','typhoon']]),'Activity Log':mkSheet([['T']]),'Staff':mkSheet([['Email']]),
 };
 const legacy={'Bookings':mkSheet([['h'],['h2'],[new Date(D1+'T00:00:00+08:00'),...Array(13).fill(''),'Confirmed'],[D1,...Array(13).fill(''),'cancelled'],[D2,...Array(13).fill(''),'']])};
 let files=[], telegram=0, tg=[];
@@ -20,8 +20,13 @@ const ctx={console,
  SpreadsheetApp:{getActiveSpreadsheet:()=>({getSheetByName:n=>tabs[n]}),openById:id=>{if(id!=='OLD')throw new Error('no access');return {getSheetByName:n=>legacy[n],getSpreadsheetTimeZone:()=>'Asia/Manila'}},flush(){}},
  PropertiesService:{getScriptProperties:()=>({getProperty:k=>PROPS[k]||null,setProperty(k,v){PROPS[k]=v}})},
  LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},
- DriveApp:{getFolderById:()=>({createFile:b=>{files.push(b);return {getUrl:()=>'https://drive/x',setDescription(){}}}})},
- Utilities:{formatDate:(d,tz,f)=>new Date(d.getTime()+8*3600e3).toISOString().slice(0,10),base64Decode:s=>Buffer.from(s,'base64'),newBlob:(b,m,n)=>({b,m,n})},
+ DriveApp:{getFolderById:()=>({createFile:b=>{files.push(b);return {getUrl:()=>'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view',setDescription(){}}}}),getFileById:id=>({getName:()=>'p.png',getBlob:()=>({getContentType:()=>'image/png',getBytes:()=>[1,2,3]})})},
+ Utilities:{formatDate:(d,tz,f)=>new Date(d.getTime()+8*3600e3).toISOString().slice(0,10),base64Decode:s=>Buffer.from(s,'base64'),base64Encode:b=>Buffer.from(b.map(x=>x&255)).toString('base64'),
+  newBlob:(b,m,n)=>({b,m,n,getBytes:()=>Array.from(Buffer.from(String(b),'utf8')).map(x=>x>127?x-256:x)}),
+  computeHmacSha256Signature:(v,k)=>Array.from(crypto.createHmac('sha256',Buffer.from(k.map(x=>x&255))).update(Buffer.from(v.map(x=>x&255))).digest()).map(x=>x>127?x-256:x),
+  computeDigest:(alg,s)=>Array.from(crypto.createHash('sha256').update(String(s)).digest()).map(x=>x>127?x-256:x),DigestAlgorithm:{SHA_256:'sha256'},
+  getUuid:()=>crypto.randomUUID()},
+ CacheService:{getScriptCache:()=>({get:k=>CACHE[k]??null,put(k,v){CACHE[k]=v},remove(k){delete CACHE[k]}})},
  UrlFetchApp:{fetch(u,o){telegram++;tg.push({m:u.split('/').pop(),p:JSON.parse(o.payload)});return {getContentText:()=>'{}'}}},
  ContentService:{createTextOutput:t=>({t,setMimeType(){return JSON.parse(t)}}),MimeType:{JSON:1}},
 };
@@ -69,4 +74,53 @@ tap('WB|CONFIRMREJECT|'+ref2); ok(tabs.Bookings.rows.find(x=>x[0]===ref2)[4]==='
 ok(!(post({action:'getAvailability',secret:'s3cret'}).taken[add(21)]),'rejected date is free again');
 tabs.Config.rows[11][1]='MISSING';
 r=post({action:'getAvailability',secret:'s3cret'}); ok(r.success===false,'legacy unreadable -> availability fails closed');
+tabs.Config.rows[11][1]='OLD';
+// ---- staff dashboard
+const sp=(o)=>post({secret:'s3cret',...o});
+ok(sp({action:'staffLogin',email:'ana@x.com',password:'whatever123'}).code==='bad_login','unknown staff cannot sign in');
+ok(post({action:'staffLogin',secret:'bad',email:'ana@x.com',password:'x'}).error==='Unauthorized.','staff login needs the site secret');
+tabs.Staff.rows.push(['Ana@X.com','Ana','Staff',true]);
+ctx.setStaffPassword_(2,'Temp-Pass-1234',true);
+ok(/^[0-9a-f]{64}$/.test(tabs.Staff.rows[1][4])&&tabs.Staff.rows[1][4]!==ctx.hashPassword_('Temp-Pass-1234','other'),'password stored as salted hash only');
+ok(!JSON.stringify(tabs.Staff.rows).includes('Temp-Pass-1234'),'plain password never written');
+let L=sp({action:'staffLogin',email:'ana@x.com',password:'wrong-password'}); ok(L.code==='bad_login','wrong password rejected');
+L=sp({action:'staffLogin',email:' ANA@x.com ',password:'Temp-Pass-1234'}); ok(L.success&&L.user.mustChange&&L.user.role==='Staff'&&L.session,'temp password signs in, must change');
+const S={staffEmail:'ana@x.com',staffSession:L.session};
+ok(sp({action:'staffListBookings',...S}).code==='must_change','must change password before using the dashboard');
+ok(sp({action:'staffChangePassword',...S,currentPassword:'Temp-Pass-1234',newPassword:'short'}).code==='invalid','short new password refused');
+let C=sp({action:'staffChangePassword',...S,currentPassword:'Temp-Pass-1234',newPassword:'Island-breeze-77'}); ok(C.success&&!C.user.mustChange&&C.session!==L.session,'password changed, new session');
+ok(sp({action:'staffListBookings',...S}).code==='unauthorized','old session ends after password change');
+S.staffSession=C.session;
+let B=sp({action:'staffListBookings',...S}); ok(B.success&&B.bookings.length>=5&&B.bookings[0].items.length===1&&B.user.email==='ana@x.com','staff list bookings with items');
+ok(!JSON.stringify(B).includes('Password')&&!('hash' in B.user),'no password data in responses');
+ok(sp({action:'staffListBookings',staffEmail:'ana@x.com',staffSession:'forged'}).code==='unauthorized','forged session refused');
+const pend=B.bookings.find(b=>b.status==='Pending Payment Verification');
+let U=sp({action:'staffUpdateBooking',...S,reference:pend.reference,expectedStatus:'Confirmed',status:'Cancelled'}); ok(U.code==='conflict'&&U.booking.status==='Pending Payment Verification','stale status refused (conflict)');
+U=sp({action:'staffUpdateBooking',...S,reference:pend.reference,expectedStatus:pend.status,status:'Confirmed',notes:'Paid via GCash\nchecked'});
+const prow=()=>tabs.Bookings.rows.find(x=>x[0]===pend.reference);
+ok(U.success&&prow()[4]==='Confirmed'&&prow()[5]==='Verified'&&prow()[24]==='Paid via GCash\nchecked'&&prow()[25]==='Ana','approve from dashboard sets status, payment, notes, reviewer');
+ok(tabs['Activity Log'].rows.some(r=>r[1]==='staffUpdate'&&/by Ana/.test(r[5])),'change logged with who');
+tap('WB|APPROVE|'+pend.reference); ok(prow()[25]==='Ana','telegram tap after dashboard approval does not overwrite');
+U=sp({action:'staffUpdateBooking',...S,reference:pend.reference,expectedStatus:'Confirmed',status:'Bogus'}); ok(U.code==='invalid','unknown status refused');
+// re-activation re-checks availability
+const full=tabs.Bookings.rows.find(x=>x[0]===ref2); // Rejected, on add(21)
+tabs['Blocked Dates'].rows.push([add(21),'','event']);
+U=sp({action:'staffUpdateBooking',...S,reference:ref2,expectedStatus:'Rejected',status:'Confirmed'}); ok(U.code==='date_full'&&full[4]==='Rejected','re-activating onto a full date refused');
+tabs['Blocked Dates'].rows.pop();
+U=sp({action:'staffUpdateBooking',...S,reference:ref2,expectedStatus:'Rejected',status:'Confirmed'}); ok(U.success&&full[4]==='Confirmed','re-activating onto a free date allowed');
+ok(sp({action:'staffBlockDate',...S,date:add(40)}).code==='forbidden','staff cannot block dates');
+ok(sp({action:'staffActivityLog',...S}).code==='forbidden','staff cannot read activity log');
+const cal=sp({action:'staffCalendar',...S}); ok(cal.success&&cal.legacy[D1]===1&&cal.blocked[D3]===2&&cal.website[D2]===1,'calendar splits sources');
+const pr=sp({action:'staffGetProof',...S,reference:pend.reference}); ok(pr.success&&pr.mimeType==='image/png'&&pr.base64,'proof returned');
+// owner
+tabs.Staff.rows.push(['owner@x.com','Jose','Owner',true]); ctx.setStaffPassword_(3,'Owner-pass-9876',false);
+const O=sp({action:'staffLogin',email:'owner@x.com',password:'Owner-pass-9876'}); const OS={staffEmail:'owner@x.com',staffSession:O.session};
+ok(sp({action:'staffBlockDate',...OS,date:add(40),reason:'private'}).success&&sp({action:'getAvailability'}).taken[add(40)]===2,'owner blocks a date');
+ok(sp({action:'staffBlockDate',...OS,date:add(40)}).code==='invalid','double block refused');
+ok(sp({action:'staffUnblockDate',...OS,date:add(40)}).success&&!sp({action:'getAvailability'}).taken[add(40)],'owner unblocks a date');
+ok(sp({action:'staffActivityLog',...OS}).entries.length>5,'owner reads activity log');
+// lockout + deactivate
+for(let i=0;i<5;i++) sp({action:'staffLogin',email:'owner@x.com',password:'nope-nope-nope'});
+ok(sp({action:'staffLogin',email:'owner@x.com',password:'Owner-pass-9876'}).code==='locked','5 wrong tries lock the account');
+tabs.Staff.rows[1][3]=false; ok(sp({action:'staffListBookings',...S}).code==='unauthorized','deactivated staff signed out immediately');
 console.log(JSON.stringify(tabs.Bookings.rows[1]));
