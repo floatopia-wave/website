@@ -11,7 +11,8 @@
 ## Business details to supply (nothing was invented)
 
 - [x] Phone and email (added)
-- [ ] Facebook page URL, Instagram/TikTok if any (`business.ts`)
+- [x] Facebook page URL
+- [ ] Instagram/TikTok if any (`business.ts`)
 - [x] Messenger username `floatopiawaves` confirmed
 - [ ] Street address or landmark, Google Maps embed and directions link, coordinates
 - [ ] Logo (SVG) and favicon

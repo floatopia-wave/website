@@ -29,8 +29,8 @@ export const business = {
      * Messenger username (m.me/floatopiawaves). Confirmed by the owner.
      */
     messengerUsername: "floatopiawaves" as string | null,
-    /** Full Facebook page URL. Not supplied yet. */
-    facebookUrl: null as string | null,
+    /** Facebook page (supplied by the owner). */
+    facebookUrl: "https://www.facebook.com/floatopiawaves" as string | null,
     instagramUrl: null as string | null,
     tiktokUrl: null as string | null,
   },
