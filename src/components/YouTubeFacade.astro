@@ -1,0 +1,28 @@
+---
+// Click-to-play YouTube: shows our own poster image and only loads the YouTube player after a click.
+import { Play } from "lucide-react";
+interface Props { id: string; title: string; poster: string; focus?: string; class?: string }
+const { id, title, poster, focus, class: cls = "" } = Astro.props;
+---
+<div class:list={["yt-facade relative overflow-hidden bg-deep-950", cls]} data-yt={id} data-title={title}>
+  <img src={`${poster}-1280.webp`} srcset={`${poster}-640.webp 640w, ${poster}-1280.webp 1280w, ${poster}-1920.webp 1920w`} sizes="(min-width:1024px) 50vw, 100vw" alt="" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full object-cover" style={focus ? `object-position:${focus}` : undefined} />
+  <span class="absolute inset-0 bg-deep-950/25"></span>
+  <button type="button" class="absolute inset-0 grid place-items-center" aria-label={`Play video: ${title}`}>
+    <span class="flex items-center gap-2 rounded-full border-[3px] border-deep-900 bg-sun-400 px-5 py-3 font-bold text-deep-900 shadow-[4px_4px_0_var(--color-deep-900)] transition hover:-translate-y-0.5">
+      <Play size={18} fill="currentColor" /> Watch the video
+    </span>
+  </button>
+</div>
+<script>
+  document.querySelectorAll<HTMLElement>(".yt-facade").forEach((el) => {
+    el.querySelector("button")?.addEventListener("click", () => {
+      const f = document.createElement("iframe");
+      f.src = `https://www.youtube-nocookie.com/embed/${el.dataset.yt}?autoplay=1&rel=0&playsinline=1`;
+      f.title = el.dataset.title || "Video";
+      f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      f.allowFullscreen = true;
+      f.className = "absolute inset-0 h-full w-full";
+      el.replaceChildren(f);
+    }, { once: true });
+  });
+</script>

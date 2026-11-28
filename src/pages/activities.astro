@@ -1,10 +1,11 @@
 ---
+import YouTubeFacade from "@/components/YouTubeFacade.astro";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHero from "@/components/PageHero.astro";
 import Media from "@/components/Media.astro";
 import SectionHeading from "@/components/SectionHeading.astro";
 import BookingCta from "@/components/BookingCta.astro";
-import { media, getMedia } from "@/config/media";
+import { media, getMedia, jetskiVideoId } from "@/config/media";
 import { rentals, peso } from "@/config/pricing";
 import { messengerLink } from "@/config/business";
 import { seo } from "@/config/seo";
@@ -29,7 +30,7 @@ const howItWorks = [
     <div class="container-x">
       <!-- Featured: Jetski -->
       <article id={featured.id} class="reveal group grid scroll-mt-24 overflow-hidden rounded-card bg-deep-900 text-white lg:grid-cols-2">
-        <div class="relative min-h-72"><Media item={getMedia(featured.mediaKey)!} fill sizes="(min-width:1024px) 50vw, 100vw" imgClass="transition duration-[1.2s] group-hover:scale-105" /></div>
+        <YouTubeFacade id={jetskiVideoId} title="Floatopia Waves jetski ride" poster="/assets/jetski/jetski-riders" focus="50% 60%" class="min-h-72 lg:min-h-full" />
         <div class="flex flex-col justify-center p-8 sm:p-12">
           <p class="eyebrow eyebrow-light">Most thrilling</p>
           <h2 class="mt-4 text-display font-semibold">{featured.name}</h2>

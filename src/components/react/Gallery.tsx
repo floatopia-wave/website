@@ -92,7 +92,11 @@ export default function Gallery({ items, categories, markTemp }: Props) {
             <button ref={closeRef} type="button" onClick={() => setOpen(null)} className="grid size-11 place-items-center rounded-full border border-white/25 hover:bg-white hover:text-deep-900" aria-label="Close"><X /></button>
           </div>
           <div className="relative flex flex-1 items-center justify-center px-4 pb-6 sm:px-20" onClick={(e) => { if (e.target === e.currentTarget) setOpen(null); }}>
-            {current.kind === "video" && current.src ? (
+            {current.kind === "video" && current.youtubeId ? (
+              <div key={current.id} className="aspect-video w-full max-w-5xl overflow-hidden rounded-xl bg-black">
+                <iframe src={`https://www.youtube-nocookie.com/embed/${current.youtubeId}?autoplay=1&rel=0&playsinline=1`} title={current.alt} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen className="h-full w-full" />
+              </div>
+            ) : current.kind === "video" && current.src ? (
               <video key={current.id} src={current.src} poster={cp.src ? `${cp.src}-1280.webp` : undefined} controls autoPlay playsInline className="max-h-[78vh] max-w-full rounded-xl" aria-label={current.alt} />
             ) : cp.src ? (
               <img key={current.id} src={`${cp.src}-1920.webp`} alt={current.alt} className="max-h-[78vh] max-w-full rounded-xl object-contain" />
