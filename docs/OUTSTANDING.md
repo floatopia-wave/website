@@ -2,10 +2,11 @@
 
 ## Blocking
 
-- [ ] **Apps Script source** (Extensions → Apps Script on the Floatopia Waves Calendar sheet). Needed to review and apply the backend changes in `BACKEND_INTEGRATION.md`.
-- [ ] **Deposit at the ₱6,000 rate.** The site shows ₱2,000 (non-refundable, date change allowed), copied from the current booking page. Confirm or change in `src/config/pricing.ts`.
-- [ ] **Payment accounts.** GCash and PNB details were copied from the current booking page. Confirm in `src/config/payment.ts`.
-- [ ] **GitHub repo + host.** Create an empty private repo for this site; choose Vercel (recommended) or Netlify; domain name.
+- [ ] **GitHub repo.** Create an empty private repo and send its name; the site is pushed there.
+- [ ] **Deploy the new website backend** (steps in `BACKEND_INTEGRATION.md`). The existing script is not touched.
+- [ ] **Host.** Vercel (recommended) or Netlify; domain name.
+- [ ] **Payment accounts.** GCash and PNB details were copied from the current booking page. Confirm in the sheet's Payment Accounts tab.
+- [ ] **Decide how staff see website bookings** (see "Known limitation" in `BACKEND_INTEGRATION.md`).
 
 ## Business details to supply (nothing was invented)
 
@@ -13,11 +14,11 @@
 - [ ] Messenger username `floatopiawaves` was taken from the old site. Confirm it.
 - [ ] Street address or landmark, Google Maps embed and directions link, coordinates
 - [ ] Logo (SVG) and favicon
-- [ ] Cottage amenities, sleeping arrangements, how guests get there, what to bring, house rules (`content.ts`)
+- [ ] Cottage amenities, how guests get there, what to bring, house rules (`content.ts`)
 - [ ] The real Floatopia story for the About page (`content.ts`)
 - [ ] Maximum guests (site uses 45, the current limit)
 - [ ] Is Mini Videoke the same item as "Speaker with Mic"? (mapped to the old `speaker` id)
-- [ ] Is a Facebook profile link required? (made optional; the current script may still require it)
+- [ ] Is a Facebook profile link required? (optional on the new site)
 
 ## Media
 
@@ -28,6 +29,6 @@
 
 ## Later
 
-- [ ] Contact form currently hands the message to Messenger. A real inbox needs a script action (e.g. `submitInquiry` writing to the Leads tab).
+- [ ] Contact form currently hands the message to Messenger. A real inbox could be a `submitInquiry` action in the new backend.
 - [ ] Coupons (were in Lovable/Supabase), reviews, SMS/email confirmations. See `ANALYTICS.md`.
-- [ ] Retire or redirect the old Lovable `/book` page, which still charges ₱4,500.
+- [ ] Retire or redirect the old Lovable `/book` page once the new site is live.

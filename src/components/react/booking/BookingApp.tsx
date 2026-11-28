@@ -8,7 +8,7 @@ import {
 } from "@/lib/booking-rules";
 import {
   clearConfirmation, clearDraft, fetchAvailability, fetchConfig, fetchStatus, formatDate, loadConfirmation, loadDraft,
-  newSubmissionId, nextDay, peso, prepareProof, saveConfirmation, saveDraft, submit,
+  newSubmissionId, peso, prepareProof, saveConfirmation, saveDraft, submit,
   type Confirmation, type Draft, type PreparedFile,
 } from "@/lib/booking-client";
 import { paymentMethods } from "@/config/payment";
@@ -198,7 +198,7 @@ export default function BookingApp({ messengerUrl }: Props) {
     const d = loadDraft(); if (d) saveDraft({ ...d, submittedAt: undefined });
     lock.current = false; setSubmitState("idle");
     if (res.code === "date_full") { await loadAvailability(); setDate(""); goto(0); setNotice(res.error); return; }
-    if (res.code === "price_changed") { await loadCfg(); goto(3); setNotice(res.error); return; }
+    if (res.code === "price_changed" || res.code === "price_changed_backend") { await loadCfg(); goto(3); setNotice(res.error); return; }
     if (res.fields) setErrors(res.fields);
     setSubmitError(res.error);
   };
@@ -220,7 +220,7 @@ export default function BookingApp({ messengerUrl }: Props) {
       {testMode && (
         <div className="mb-6 flex items-start gap-3 rounded-2xl bg-sun-300/40 p-4 text-sm text-deep-900 ring-1 ring-sun-500/40">
           <Info size={18} className="mt-0.5 flex-none" />
-          <p><strong>Test mode.</strong> Availability is sample data and no real booking, upload or notification is made.</p>
+          <p><strong>Test mode.</strong> No real booking, upload or notification is made.</p>
         </div>
       )}
 
@@ -245,7 +245,7 @@ export default function BookingApp({ messengerUrl }: Props) {
           {step === 0 && (
             <section aria-labelledby="s-date">
               <h2 id="s-date" className="text-title font-semibold">Pick your date</h2>
-              <p className="mt-2 text-muted">Check in {cfg.checkIn} on the day you choose, check out {cfg.checkOut} the next morning.</p>
+              <p className="mt-2 text-muted">Day use from {cfg.startTime} to {cfg.endTime}. One cottage per booking.</p>
               <div className="mt-8">
                 {avail.status === "loading" && (
                   <div className="grid gap-2" aria-busy="true" aria-label="Loading availability">
@@ -275,7 +275,7 @@ export default function BookingApp({ messengerUrl }: Props) {
                   <div className="text-sm">
                     <p className="font-bold">{formatDate(date)}</p>
                     <p className="text-muted">
-                      {avail.cottages - (avail.taken[date] ?? 0)} of {avail.cottages} cottage{avail.cottages === 1 ? "" : "s"} available · check-out {formatDate(nextDay(date), { weekday: "short", month: "short", day: "numeric" })}, {cfg.checkOut}
+                      {avail.cottages - (avail.taken[date] ?? 0)} of {avail.cottages} cottage{avail.cottages === 1 ? "" : "s"} available · {cfg.startTime} to {cfg.endTime}
                     </p>
                   </div>
                 </div>
@@ -311,15 +311,9 @@ export default function BookingApp({ messengerUrl }: Props) {
               <Field id="bk-guests" label="Number of guests" error={errors.guests}>
                 <div className="flex flex-wrap items-center gap-4">
                   <Stepper id="bk-guests" label="guests" value={details.guests} min={0} max={cfg.maxGuests} onChange={(n) => setDetails({ ...details, guests: n })} />
-                  <span className="text-sm text-muted">{cfg.includedGuests} included in the rate</span>
+                  <span className="text-sm text-muted">One flat rate for up to {cfg.maxGuests} guests</span>
                 </div>
               </Field>
-              {details.guests > cfg.includedGuests && (
-                <p className="flex gap-2 rounded-xl bg-foam-100 p-4 text-sm text-deep-900">
-                  <Info size={18} className="flex-none text-sea-600" />
-                  <span>{details.guests - cfg.includedGuests} additional guest{details.guests - cfg.includedGuests === 1 ? "" : "s"} × {peso(cfg.extraGuestFee)} = <strong>{peso(q.extraGuestsTotal)}</strong>. Additional guests are subject to our confirmation.</span>
-                </p>
-              )}
               {/* Honeypot: hidden from people, tempting to bots. */}
               <div className="hidden" aria-hidden="true"><label htmlFor="bk-website">Website</label><input id="bk-website" tabIndex={-1} autoComplete="off" /></div>
             </section>
@@ -359,13 +353,12 @@ export default function BookingApp({ messengerUrl }: Props) {
               <p className="mt-2 text-muted">Check everything before paying your deposit.</p>
               <dl className="mt-6 space-y-3 rounded-2xl bg-foam-50 p-5 ring-1 ring-deep-900/5">
                 <Row k="Date" v={formatDate(date, { weekday: "short", month: "short", day: "numeric", year: "numeric" })} />
-                <Row k="Stay" v={`${cfg.checkIn} → ${cfg.checkOut}`} muted />
+                <Row k="Time" v={`${cfg.startTime} to ${cfg.endTime}`} muted />
                 <Row k="Name" v={details.name} />
                 <Row k="Guests" v={details.guests} />
               </dl>
               <dl className="mt-4 space-y-3 p-1">
-                <Row k={`Overnight cottage (up to ${q.includedGuests} guests)`} v={peso(q.cottageRate)} />
-                {q.extraGuests > 0 && <Row k={`${q.extraGuests} additional guest${q.extraGuests === 1 ? "" : "s"} × ${peso(q.extraGuestFee)}`} v={peso(q.extraGuestsTotal)} />}
+                <Row k="Floating cottage, day use" v={peso(q.cottageRate)} />
                 {q.rentalLines.map((l) => <Row key={l.id} k={`${l.label} × ${l.qty}`} v={peso(l.amount)} />)}
                 {q.rentalLines.length === 0 && <Row k="Rentals" v="None" muted />}
                 <div className="border-t border-deep-900/10 pt-3"><Row strong k="Total" v={peso(q.total)} /></div>
@@ -375,7 +368,6 @@ export default function BookingApp({ messengerUrl }: Props) {
               <div className="mt-6 space-y-2 rounded-2xl bg-foam-100 p-5 text-sm text-deep-900">
                 <p className="font-bold">Booking notes</p>
                 <p>{cfg.depositPolicy}</p>
-                {q.extraGuests > 0 && <p>Additional guests are subject to our confirmation.</p>}
                 {q.rentalLines.length > 0 && <p>Rentals depend on availability and weather. We'll confirm them with you before your visit.</p>}
                 <p>Your booking is confirmed once we verify your payment.</p>
               </div>
@@ -481,12 +473,11 @@ export default function BookingApp({ messengerUrl }: Props) {
         {/* Running summary */}
         <aside className="hidden lg:block">
           <div className="card sticky top-28 p-6">
-            <p className="eyebrow">Your stay</p>
+            <p className="eyebrow">Your booking</p>
             <dl className="mt-5 space-y-3">
               <Row k="Date" v={date ? formatDate(date, { month: "short", day: "numeric", year: "numeric" }) : "—"} />
               <Row k="Guests" v={details.guests || "—"} />
               <Row k="Cottage" v={peso(q.cottageRate)} />
-              {q.extraGuests > 0 && <Row k={`+${q.extraGuests} guests`} v={peso(q.extraGuestsTotal)} />}
               {q.rentalLines.map((l) => <Row key={l.id} k={`${l.label} × ${l.qty}`} v={peso(l.amount)} />)}
               <div className="border-t border-deep-900/10 pt-3"><Row strong k="Total" v={peso(q.total)} /></div>
               <Row k="Deposit" v={peso(q.deposit)} muted />
@@ -538,7 +529,7 @@ function ConfirmationView({ c, cfg, messengerUrl, onNew, topRef }: { c: Confirma
           <dl className="mt-6 space-y-3">
             <Row k="Name" v={c.name} />
             <Row k="Date" v={formatDate(c.date, { weekday: "short", month: "short", day: "numeric", year: "numeric" })} />
-            <Row k="Check-in / out" v={`${cfg.checkIn} → ${cfg.checkOut}`} muted />
+            <Row k="Time" v={`${cfg.startTime} to ${cfg.endTime}`} muted />
             <Row k="Guests" v={c.guests} />
             <Row k="Total amount" v={peso(c.total)} />
             <Row k="Amount sent" v={peso(c.amountPaid)} />

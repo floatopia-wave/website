@@ -6,7 +6,7 @@ import vercel from "@astrojs/vercel";
 import tailwindcss from "@tailwindcss/vite";
 
 // Content pages are pre-rendered (static HTML). Only /api/* runs on the server,
-// because those endpoints hold the Apps Script secret.
+// because those endpoints hold the website backend's secret.
 export default defineConfig({
   site: process.env.PUBLIC_SITE_URL || "https://www.example.com",
   output: "static",
@@ -19,9 +19,11 @@ export default defineConfig({
       // Server-only secrets. Never prefixed with PUBLIC_, never sent to the browser.
       APPS_SCRIPT_URL: envField.string({ context: "server", access: "secret", optional: true }),
       APPS_SCRIPT_SECRET: envField.string({ context: "server", access: "secret", optional: true }),
-      // "mock" serves fake availability and fake booking references for local work and tests.
-      // "live" talks to the real Apps Script. Defaults to mock so nobody books by accident.
-      BOOKING_MODE: envField.enum({ context: "server", access: "secret", values: ["mock", "live"], default: "mock" }),
+      // "mock": fake availability and fake references, no backend calls (local work, tests).
+      // "dryrun": real backend, real availability and validation, but the script saves nothing,
+      //           uploads nothing and sends no notifications.
+      // "live": real bookings. Defaults to mock so nobody books by accident.
+      BOOKING_MODE: envField.enum({ context: "server", access: "secret", values: ["mock", "dryrun", "live"], default: "mock" }),
       // Optional analytics IDs (modules stay off when empty).
       PUBLIC_GA_MEASUREMENT_ID: envField.string({ context: "client", access: "public", optional: true }),
       PUBLIC_META_PIXEL_ID: envField.string({ context: "client", access: "public", optional: true }),

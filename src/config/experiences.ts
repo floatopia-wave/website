@@ -12,8 +12,8 @@ export type Experience = {
 
 export const experiences: Experience[] = [
   {
-    id: "cottage", title: "Floating Cottage", kicker: "Stay",
-    description: "Your own deck on the open water, from late afternoon until the next morning. Bring the whole barkada or the whole family.",
+    id: "cottage", title: "Floating Cottage", kicker: "Float",
+    description: "Your own deck on the open water, from 8 in the morning until 4 in the afternoon. Bring the whole barkada or the whole family.",
     href: "/floating-cottage", cta: { label: "Book the cottage", href: "/booking" }, mediaKey: "exp.cottage",
   },
   {

@@ -8,13 +8,13 @@ import { experiences } from "@/config/experiences";
 import { cottage, peso } from "@/config/pricing";
 import { business } from "@/config/business";
 import { seo } from "@/config/seo";
-import { ArrowRight, ArrowUpRight, Sunset, Moon, Sunrise, Users, Waves, Compass, Anchor, Mountain } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Sun, Waves as WavesIcon, Sunset, Users, Waves, Compass, Anchor, Mountain } from "lucide-react";
 
 const preview = gallery.slice(0, 6);
 const why = [
-  { Icon: Anchor, title: "A cottage that actually floats", text: "Not a beachfront room with a sea view. You sleep on the water itself." },
+  { Icon: Anchor, title: "A cottage that actually floats", text: "Not a beachfront table with a sea view. You spend the day on the water itself." },
   { Icon: Waves, title: "The ocean is the activity", text: "Jetski, paddle boards and snorkel gear, right from your deck." },
-  { Icon: Users, title: `Room for ${cottage.includedGuests} at one rate`, text: `One overnight rate covers up to ${cottage.includedGuests} guests. Bigger group? Add more at ${peso(cottage.extraGuestFee)} each.` },
+  { Icon: Users, title: `One rate for up to ${cottage.maxGuests}`, text: `${peso(cottage.rate)} covers the cottage for your whole group, up to ${cottage.maxGuests} guests.` },
   { Icon: Compass, title: "Adventures you'll retell", text: "The kind of trip your group chat will still be talking about next year." },
   { Icon: Mountain, title: "Samal Island all around you", text: `Island air and open water off ${business.location.area}, ${business.location.province}.` },
 ];
@@ -45,8 +45,8 @@ const why = [
     </div>
 
     <div class="pointer-events-none absolute top-28 right-8 hidden flex-col items-end gap-1 text-right text-xs font-bold uppercase tracking-[0.2em] text-white/70 lg:flex">
-      <span>Overnight stays</span>
-      <span class="font-display text-2xl tracking-normal text-white normal-case">{cottage.checkIn} → {cottage.checkOut}</span>
+      <span>Day use</span>
+      <span class="font-display text-2xl tracking-normal text-white normal-case">{cottage.startTime} → {cottage.endTime}</span>
     </div>
 
     <a href="#explore" class="absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 text-[0.65rem] font-bold uppercase tracking-[0.3em] text-white/70 sm:flex" aria-label="Scroll to explore">
@@ -61,21 +61,21 @@ const why = [
       <div class="reveal relative lg:col-span-6">
         <Media item={media["home.intro"]} sizes="(min-width: 1024px) 50vw, 100vw" class="rounded-card" />
         <div class="absolute -right-3 -bottom-8 w-56 rounded-2xl bg-sun-400 p-5 text-deep-900 shadow-lift sm:-right-8">
-          <p class="text-[0.68rem] font-extrabold uppercase tracking-[0.18em]">Overnight rate</p>
+          <p class="text-[0.68rem] font-extrabold uppercase tracking-[0.18em]">Day-use rate</p>
           <p class="mt-1 font-display text-4xl font-bold">{peso(cottage.rate)}</p>
-          <p class="mt-1 text-sm font-semibold">Up to {cottage.includedGuests} guests included</p>
+          <p class="mt-1 text-sm font-semibold">For groups of up to {cottage.maxGuests}</p>
         </div>
       </div>
       <div class="lg:col-span-6">
         <SectionHeading eyebrow="Welcome aboard" title="More Than Just a Floating Cottage." />
         <div class="reveal mt-6 space-y-5 text-lg leading-relaxed text-muted">
           <p>Floatopia Waves is a place to slow down and speed up, often on the same afternoon. One moment you're stretched out on the deck with the water moving gently below. The next you're on a jetski, a paddle board, or face-down in a snorkel mask.</p>
-          <p>Arrive in the late afternoon, stay through the night, and wake up surrounded by sea. It's a small floating world of your own, just off Samal Island.</p>
+          <p>Arrive in the morning, spend the whole day surrounded by sea, and head home with sun on your shoulders. It's a small floating world of your own, just off Samal Island.</p>
         </div>
         <dl class="reveal mt-10 grid grid-cols-3 divide-x divide-deep-900/10 border-y border-deep-900/10">
-          <div class="py-5 pr-4"><dt class="text-xs font-bold uppercase tracking-[0.16em] text-muted">Check-in</dt><dd class="mt-1 font-display text-xl font-semibold sm:text-2xl">{cottage.checkIn}</dd></div>
-          <div class="px-4 py-5"><dt class="text-xs font-bold uppercase tracking-[0.16em] text-muted">Check-out</dt><dd class="mt-1 font-display text-xl font-semibold sm:text-2xl">{cottage.checkOut}</dd></div>
-          <div class="py-5 pl-4"><dt class="text-xs font-bold uppercase tracking-[0.16em] text-muted">Guests</dt><dd class="mt-1 font-display text-xl font-semibold sm:text-2xl">{cottage.includedGuests} incl.</dd></div>
+          <div class="py-5 pr-4"><dt class="text-xs font-bold uppercase tracking-[0.16em] text-muted">From</dt><dd class="mt-1 font-display text-xl font-semibold sm:text-2xl">{cottage.startTime}</dd></div>
+          <div class="px-4 py-5"><dt class="text-xs font-bold uppercase tracking-[0.16em] text-muted">Until</dt><dd class="mt-1 font-display text-xl font-semibold sm:text-2xl">{cottage.endTime}</dd></div>
+          <div class="py-5 pl-4"><dt class="text-xs font-bold uppercase tracking-[0.16em] text-muted">Guests</dt><dd class="mt-1 font-display text-xl font-semibold sm:text-2xl">Up to {cottage.maxGuests}</dd></div>
         </dl>
         <a href="/floating-cottage" class="link-arrow reveal mt-8">Discover the cottage <ArrowRight size={16} /></a>
       </div>
@@ -85,7 +85,7 @@ const why = [
   <!-- ============ MARQUEE ============ -->
   <div class="overflow-hidden border-y border-deep-900/10 bg-foam-50 py-5" aria-hidden="true">
     <div class="flex w-max [animation:marquee_38s_linear_infinite] gap-10 font-display text-3xl font-semibold whitespace-nowrap text-deep-900/80 sm:text-4xl">
-      {[0, 1].map(() => ["Stay", "Ride", "Paddle", "Snorkel", "Sing", "Float", "Repeat"].map((w) => <span class="flex items-center gap-10">{w}<span class="size-2 rounded-full bg-sea-400"></span></span>))}
+      {[0, 1].map(() => ["Float", "Ride", "Paddle", "Snorkel", "Sing", "Swim", "Repeat"].map((w) => <span class="flex items-center gap-10">{w}<span class="size-2 rounded-full bg-sea-400"></span></span>))}
     </div>
   </div>
 
@@ -124,16 +124,16 @@ const why = [
     </div>
   </section>
 
-  <!-- ============ SUNSET TO SUNRISE ============ -->
-  <section class="relative overflow-hidden bg-deep-900 py-24 text-white sm:py-32" aria-labelledby="night-title">
+  <!-- ============ YOUR DAY ============ -->
+  <section class="relative overflow-hidden bg-deep-900 py-24 text-white sm:py-32" aria-label="Your day on the water">
     <div class="container-x">
-      <SectionHeading light eyebrow="The overnight stay" title={`Sunset to sunrise,<br class="hidden sm:block" /> on the water.`} intro="Every booking is an overnight stay. Here's how your time on Floatopia unfolds." />
+      <SectionHeading light eyebrow="Your day on the water" title={`Morning to afternoon,<br class="hidden sm:block" /> on the water.`} intro={`Every booking is a day trip, ${cottage.startTime} to ${cottage.endTime}. Here's how your time on Floatopia unfolds.`} />
       <ol class="relative mt-16 grid gap-10 md:grid-cols-3 md:gap-6">
         <li aria-hidden="true" class="absolute top-7 right-[16%] left-[16%] hidden h-px bg-[linear-gradient(90deg,var(--color-sun-400),var(--color-sea-400),var(--color-sun-300))] md:block"></li>
         {[
-          { Icon: Sunset, time: cottage.checkIn, title: "Check in", text: "Arrive in the late afternoon, settle in and get your first swim before the light changes." },
-          { Icon: Moon, time: "Evening", title: "Island night", text: "Stories, songs and a sky full of stars. The cottage is yours and your group's for the night." },
-          { Icon: Sunrise, time: cottage.checkOut, title: "Check out", text: "Wake up on the sea, take one last look around, and head back to shore." },
+          { Icon: Sun, time: cottage.startTime, title: "Arrive", text: "Get to the cottage in the morning, settle in and take your first swim while the water is calm." },
+          { Icon: WavesIcon, time: "Midday", title: "Ocean time", text: "Jetski, paddle, snorkel or just float. The cottage is your group's base for the day." },
+          { Icon: Sunset, time: cottage.endTime, title: "Head back", text: "One last dip, one last group photo, then back to shore." },
         ].map(({ Icon, time, title, text }, i) => (
           <li class="reveal relative text-center" style={`transition-delay:${i * 120}ms`}>
             <span class="relative mx-auto grid size-14 place-items-center rounded-full bg-deep-800 text-sun-400 ring-8 ring-deep-900"><Icon size={24} /></span>

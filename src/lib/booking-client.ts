@@ -6,7 +6,7 @@ export type AvailabilityResponse = { ok: true; cottages: number; taken: Record<s
 export type ConfigResponse = { ok: true; config: BookingConfig; testMode: boolean };
 export type SubmitResponse =
   | { ok: true; reference: string; duplicate: boolean; quote: Quote; testMode: boolean }
-  | { ok: false; error: string; code?: "price_changed" | "date_full" | "uncertain" | "retry" | "rejected"; fields?: FieldErrors; quote?: Quote };
+  | { ok: false; error: string; code?: "price_changed" | "price_changed_backend" | "date_full" | "uncertain" | "retry" | "rejected"; fields?: FieldErrors; quote?: Quote };
 
 async function getJson<T>(url: string, init?: RequestInit, timeoutMs = 20_000): Promise<T> {
   const ctrl = new AbortController();

@@ -1,57 +1,92 @@
-# Backend integration (Google Apps Script)
+# Booking backend
 
-The site keeps the existing Apps Script web app as the only system that writes bookings, saves payment proofs to Drive, generates receipts and sends Telegram alerts. The browser never talks to Apps Script directly.
+The website has its **own** Apps Script backend, `backend/website-booking-backend.gs`, attached to a new
+spreadsheet, **Floatopia Waves Website Bookings**
+(https://docs.google.com/spreadsheets/d/1Zio003JMEdyLtF52e7CYLTZI-0c7JF_F_sdeF8hohbg/edit).
 
-```
-Browser ──► /api/* on this site (holds the secret) ──► Apps Script /exec ──► Sheet · Drive · Telegram
-```
+The existing Floatopia Apps Script and the **Floatopia Waves Calendar** spreadsheet are not changed. The new
+script only *reads* the calendar's `Bookings` tab (column A date, column O status, from row 3) when it counts
+taken cottages, using the same blocking statuses as the existing script.
 
-All calls are `POST` with `Content-Type: text/plain` and a JSON body `{ action, secret, ... }`. Code: `src/lib/apps-script.server.ts`.
+The browser never talks to Apps Script. It calls the site's own `/api/*` routes, which hold the URL and secret
+on the server (`src/lib/apps-script.server.ts`).
 
-## Actions used today (already exist)
+## Booking model
 
-| Site endpoint | Apps Script action | Notes |
+Day use only: ₱4,500 per cottage, 8:00 AM to 4:00 PM, 1–45 guests, ₱2,000 deposit (non-refundable, date
+change allowed), 2 cottages per day. No overnight stays and no extra-guest fees. All of these live in the
+sheet's **Config** tab, so you can change them without a deploy. `src/config/pricing.ts` holds the same values
+as the fallback shown on content pages.
+
+## Spreadsheet tabs
+
+| Tab | What it holds | Who edits it |
 | --- | --- | --- |
-| `GET /api/availability` | `getAvailability` | Returns `{ success, cottages, taken: { "YYYY-MM-DD": n } }`. Counts only, no names. |
-| `POST /api/bookings` | `submitCustomerBooking` | Same payload the Lovable `/book` page sends, plus new optional fields (below). Returns `{ success, reference }`. |
+| Config | Rate, deposit, hours, max guests, cottages per day, booking on/off, legacy check, Telegram on/off | Owner |
+| Rentals | ID, name, price, unit, max qty, active. Set Active to FALSE to stop offering an item. Keep the IDs. | Owner |
+| Payment Accounts | GCash / bank details shown to customers | Owner |
+| Bookings | One row per website booking. Staff change **Status** (dropdown) after verifying payment. | Script + staff |
+| Booking Items | One row per rental line | Script |
+| Blocked Dates | Date (YYYY-MM-DD), cottages blocked (blank = whole day), reason | Owner |
+| Activity Log | Every submission attempt, duplicate, dry run and error | Script |
 
-Fields sent in `booking` (existing contract): `submissionId, date, name, mobile, facebook, guests, rentals[{label,qty,unit,amount}], cottageRate, rentalsTotal, total, originalAmount, discountAmount, couponCode, couponName, couponDescription, discountType, discountValue, deposit, balance, paymentMethod, amountTransferred, paymentReference, paymentDate, status, paymentStatus, file{name,mimeType,base64}`.
+Statuses that hold a cottage: blank, Pending, Pending Payment Verification, Confirmed, Upcoming, Checked In.
+**Cancelled** and **Rejected** free the date.
 
-New optional fields the current script will ignore until updated: `email, includedGuests, extraGuests, extraGuestFee, extraGuestsTotal, source:"website", utm{}`.
+## Setup (about 10 minutes, done by the owner)
 
-## What the site already enforces on its server
+1. Open the Website Bookings sheet → **Extensions → Apps Script**.
+2. Replace the contents of `Code.gs` with `backend/website-booking-backend.gs`. Save.
+3. **Project Settings → Script properties → Add**: `WEBSITE_API_SECRET` = a long random string
+   (e.g. from a password manager). Do not reuse the existing script's `DASHBOARD_API_SECRET`.
+4. In the editor, run `setupWebsiteBookingSheet` once (it only adds missing tabs/headers), then
+   `testWebsiteBackend`. Approve the permission prompt. The log should show the config and 14 days of
+   availability that match the existing calendar.
+5. **Deploy → New deployment → Web app**. Execute as: *Me*. Who has access: *Anyone*. Copy the `/exec` URL.
+   ("Anyone" is required for a server-to-server call; every action still needs the secret.)
+6. In the host (Vercel): `APPS_SCRIPT_URL` = the `/exec` URL, `APPS_SCRIPT_SECRET` = the same secret,
+   `BOOKING_MODE=dryrun`. Test the full flow: nothing is saved, uploaded or sent, and you get a `DRYRUN-…`
+   reference.
+7. Switch to `BOOKING_MODE=live` only when you are ready to take real bookings.
 
-- Recomputes every price from `src/config/pricing.ts` (or the backend's `getConfig`). The browser only sends selections; a total that doesn't match returns `409 price_changed`.
-- Validates date (today or later, Manila time), name, PH mobile, optional email/Facebook, guest range, payment method, amount ≥ deposit and ≤ total, reference, payment date, file type and size.
-- Re-checks availability right before submitting (`409 date_full`).
-- Same-origin check, honeypot field, per-IP rate limit (6 submissions / 10 min per instance), 4.4 MB body cap.
-- Keeps one `submissionId` per booking attempt in the browser (localStorage) until the backend confirms. Retries and reloads reuse it.
-- Shows a confirmation **only** when Apps Script returns `success: true` with a reference.
-- On a timeout, it never says "failed": it tells the customer not to pay again and checks `getSubmissionStatus`.
+Optional Telegram alerts: add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` script properties and set
+`telegramEnabled` to TRUE in Config. Off by default.
 
-## Proposed Apps Script changes (not deployed, need owner approval)
+## Actions (POST, JSON body as `text/plain`, all need `secret`)
 
-These are backwards compatible: the Lovable `/book` page and staff form keep working. They can't be written precisely until the current script source is shared.
+| Site route | Action | Notes |
+| --- | --- | --- |
+| `GET /api/config` | `getConfig` | Public rules only (no internal keys) |
+| `GET /api/availability` | `getAvailability` | `{ cottages, taken: { "YYYY-MM-DD": n } }`. Fails closed if the calendar can't be read. |
+| `POST /api/bookings` | `submitBooking` | See below |
+| `GET /api/bookings/status` | `getSubmissionStatus` | Recovers after a timeout |
 
-1. **`getConfig`** — return booking rules from one place:
-   ```json
-   { "success": true, "config": {
-       "cottages": 2, "rate": 6000, "includedGuests": 15, "extraGuestFee": 200, "maxGuests": 45,
-       "deposit": 2000, "depositPolicy": "…",
-       "rentals": [{ "id": "jetski", "price": 7000 }, …],
-       "paymentAccounts": [{ "method": "GCash", "label": "GCash", "accountName": "…", "accountNumber": "…" }] } }
-   ```
-   The site already calls this and falls back to its own config if the action doesn't exist.
-2. **Server-side price check** in `submitCustomerBooking`: recompute `cottageRate + extra guests + rentals` from the script's config and reject a mismatch.
-3. **Lock + capacity check inside the script**: wrap "count bookings for date → write row" in `LockService.getScriptLock().waitLock(20000)`. This closes the race where two customers take the last cottage at the same moment, and removes the old Lovable connector dependency.
-4. **Idempotency + status lookup**: before writing, look up `submissionId` in "Customer Booking Details"; if found, return the existing reference with `duplicate: true`. Add `getSubmissionStatus({ submissionId })` → `{ success, found, reference }`. The site already calls it.
-5. **Guest rule**: accept guests up to `maxGuests`, store `extraGuests`/`extraGuestsTotal`, mark them "subject to confirmation"; add an Email column.
-6. **`dryRun: true`** flag: validate and return `{ success: true, reference: "DRYRUN-…" }` without writing rows, saving files or sending Telegram. And a **separate public secret** accepted only for `getAvailability`, `getConfig`, `submitCustomerBooking`, `getSubmissionStatus`, so the staff `submitBooking` action keeps its own secret.
+`submitBooking` body: `{ dryRun, booking: { submissionId, date, name, mobile, email, facebook, guests,
+rentals: [{ id, qty }], expectedTotal, payment: { method, amount, reference, paymentDate },
+file: { name, mimeType, base64 }, source, utm } }`.
 
-## Going live checklist
+What the script checks before saving, regardless of what the site already checked:
 
-1. Owner shares the script source; changes 1–6 are reviewed and deployed as a **new version** of the web app.
-2. On a Vercel **Preview** deployment set `BOOKING_MODE=live` with a dry-run-capable test, or point `APPS_SCRIPT_URL` at a test deployment that writes to a copy of the spreadsheet.
-3. Make one test booking per payment method; confirm the row, Drive file, receipt and Telegram message in the test copy.
-4. Switch Production to `BOOKING_MODE=live` with the real URL and secret.
-5. Update the old Lovable `/book` page (still charging ₱4,500) or redirect it to the new `/booking`.
+- secret; date valid, not past, within `maxAdvanceDays`; booking open
+- name, PH mobile, optional email and Facebook link, guests 1..maxGuests
+- recomputes the total from the Config and Rentals tabs; any mismatch → `code: "price_changed"`
+- payment method, amount between deposit and total, reference, payment date not in the future
+- proof is JPG/PNG/WebP/PDF under 3 MB
+- then, inside `LockService` (one booking at a time): same `submissionId` already saved → returns the same
+  reference (`duplicate: true`); date full across website + blocked dates + existing calendar →
+  `code: "date_full"`; otherwise uploads the proof to the Drive folder, writes the rows, returns
+  `FWW-MMDDYY-XXXXX`.
+
+## Known limitation: the existing system can't see website bookings
+
+The website sees the existing calendar, but the existing script and staff dashboard do not read the new sheet.
+Until that's addressed, staff must check the Website Bookings sheet (or turn on Telegram alerts) before
+accepting a booking through the old channels. Options for later, each needs your OK because they touch the
+existing setup: (a) the new script also appends a row to the calendar's `Bookings` tab; (b) a small change in
+the existing script to also count the new sheet; (c) move all booking channels to the new backend.
+
+## Offline checks
+
+`npm run test:backend` runs the script against fake Sheets/Drive/Lock services (19 checks: secret, config,
+legacy merge, blocked dates, price tamper, inactive rental, dry run, save, duplicate, date full, validation,
+fail-closed).

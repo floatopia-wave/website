@@ -32,7 +32,7 @@ const msg = messengerLink();
     </nav>
 
     <div class="flex items-center gap-2">
-      <a href={bookHref} class="btn btn-primary btn-sm hidden sm:inline-flex">Book your stay</a>
+      <a href={bookHref} class="btn btn-primary btn-sm hidden sm:inline-flex">Book your day</a>
       <button
         type="button"
         id="menu-open"
@@ -57,7 +57,7 @@ const msg = messengerLink();
     </ul>
   </nav>
   <div class="container-x space-y-3 pb-8">
-    <a href={bookHref} class="btn btn-primary w-full">Book your stay</a>
+    <a href={bookHref} class="btn btn-primary w-full">Book your day</a>
     {msg && <a href={msg} class="btn btn-ghost-light w-full" rel="noopener" target="_blank"><MessageCircle size={18} /> Message us</a>}
     <p class="pt-2 text-center text-xs tracking-wide text-white/50">{locationLine}</p>
   </div>

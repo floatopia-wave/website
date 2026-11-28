@@ -5,9 +5,9 @@ Set these in `.env` locally and in your host's dashboard (Vercel → Project →
 | Name | Where it's used | Secret? | Example / default |
 | --- | --- | --- | --- |
 | `PUBLIC_SITE_URL` | Canonical URLs, sitemap, social previews | No | `https://www.floatopiawaves.com` (your real domain) |
-| `BOOKING_MODE` | `mock` = sample availability and fake `TEST-…` references; `live` = real Apps Script | Server only | `mock` (default) |
-| `APPS_SCRIPT_URL` | Apps Script web app URL ending in `/exec` | **Yes, server only** | — |
-| `APPS_SCRIPT_SECRET` | Shared secret the script checks (today's `DASHBOARD_API_SECRET`, or a new public-only secret, see backend doc) | **Yes, server only** | — |
+| `BOOKING_MODE` | `mock` = sample availability, fake `TEST-…` refs, no backend calls; `dryrun` = real backend and availability, nothing saved/uploaded/sent (`DRYRUN-…` refs); `live` = real bookings | Server only | `mock` (default) |
+| `APPS_SCRIPT_URL` | The NEW website backend's web app URL ending in `/exec` (not the existing script) | **Yes, server only** | — |
+| `APPS_SCRIPT_SECRET` | Same value as the `WEBSITE_API_SECRET` script property on the new backend | **Yes, server only** | — |
 | `PUBLIC_GA_MEASUREMENT_ID` | Google Analytics 4 | No | `G-XXXXXXX` |
 | `PUBLIC_META_PIXEL_ID` | Meta Pixel | No | `1234567890` |
 | `PUBLIC_MARK_TEMP_MEDIA` | Shows "Temporary photo" badges and content placeholders. Set to `false` for launch. | No | unset = shown |
@@ -15,5 +15,5 @@ Set these in `.env` locally and in your host's dashboard (Vercel → Project →
 Rules:
 
 - Never prefix a secret with `PUBLIC_`. Anything starting with `PUBLIC_` is sent to browsers.
-- Keep `BOOKING_MODE=mock` on Preview deployments so test bookings never reach the real sheet.
+- Keep `BOOKING_MODE=mock` or `dryrun` on Preview deployments so test bookings never reach the real sheet.
 - `.env` is git-ignored. Commit only `.env.example`.

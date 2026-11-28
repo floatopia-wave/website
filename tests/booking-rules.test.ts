@@ -7,15 +7,16 @@ const today = "2026-12-01";
 const details = { name: "Juan Dela Cruz", mobile: "0917 123 4567", email: "", facebook: "", guests: 10, date: "2026-12-10" };
 
 describe("prices match the owner's brief", () => {
-  it("cottage is ₱6,000 overnight, 15 included, ₱200 per extra guest", () => {
-    expect(cottage.rate).toBe(6000);
-    expect(cottage.includedGuests).toBe(15);
-    expect(cottage.extraGuestFee).toBe(200);
-    expect(cottage.checkIn).toBe("4:30 PM");
-    expect(cottage.checkOut).toBe("7:00 AM");
+  it("cottage is ₱4,500 day use, 8 AM to 4 PM, up to 45 guests, ₱2,000 deposit", () => {
+    expect(cottage.rate).toBe(4500);
+    expect(cottage.startTime).toBe("8:00 AM");
+    expect(cottage.endTime).toBe("4:00 PM");
+    expect(cottage.maxGuests).toBe(45);
+    expect(cfg.deposit).toBe(2000);
   });
-  it("never shows the old ₱4,500 daytime rate", () => {
-    expect(JSON.stringify(cfg)).not.toContain("4500");
+  it("has no overnight or extra-guest pricing left", () => {
+    const j = JSON.stringify(cfg);
+    expect(j).not.toMatch(/6000|checkIn|checkOut|extraGuest|includedGuests/);
   });
   it("rental catalog matches the brief exactly", () => {
     const m = Object.fromEntries(rentals.map((r) => [r.id, r.price]));
@@ -27,19 +28,16 @@ describe("prices match the owner's brief", () => {
 });
 
 describe("quote", () => {
-  it("base rate only for 15 guests and no rentals", () => {
+  it("flat rate for any group size and no rentals", () => {
     const q = quote(15, {}, cfg);
-    expect(q).toMatchObject({ cottageRate: 6000, extraGuests: 0, extraGuestsTotal: 0, rentalsTotal: 0, total: 6000, deposit: 2000, balance: 4000 });
-  });
-  it("adds ₱200 per guest beyond 15", () => {
-    expect(quote(16, {}, cfg).extraGuestsTotal).toBe(200);
-    expect(quote(18, {}, cfg).total).toBe(6600);
-    expect(quote(1, {}, cfg).total).toBe(6000);
+    expect(q).toMatchObject({ cottageRate: 4500, rentalsTotal: 0, total: 4500, deposit: 2000, balance: 2500 });
+    expect(quote(1, {}, cfg).total).toBe(4500);
+    expect(quote(45, {}, cfg).total).toBe(4500);
   });
   it("adds only rentals the customer selected", () => {
     const q = quote(18, { jetski: 1, snorkel: 2 }, cfg);
     expect(q.rentalLines.map((l) => [l.id, l.qty, l.amount])).toEqual([["jetski", 1, 7000], ["snorkel", 2, 300]]);
-    expect(q.total).toBe(6000 + 600 + 7000 + 300);
+    expect(q.total).toBe(4500 + 7000 + 300);
   });
   it("ignores unknown rentals, negatives, fractions and quantities over the max", () => {
     const s = cleanSelection({ jetski: 99, snorkel: -3, camera: 1.7, hacker: 5 }, cfg);

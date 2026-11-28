@@ -4,10 +4,10 @@ Marketing site and online booking for **Floatopia Waves Floating Cottage**, Sama
 
 - **Stack:** Astro 7 · React 19 · TypeScript · Tailwind CSS 4 · Lucide icons
 - **Pages:** Home, Floating Cottage, Activities & Rentals, Booking, Gallery, About, Contact, 404
-- **Backend:** the existing Google Apps Script web app (unchanged). This site never writes to Google Sheets itself.
+- **Backend:** a new, separate Google Apps Script (`backend/website-booking-backend.gs`) on the "Floatopia Waves Website Bookings" sheet. The existing Floatopia Apps Script is not changed; the new one only reads the existing calendar to avoid double bookings.
 - **Hosting:** Vercel (recommended) or any host with serverless functions. Not tied to Lovable.
 
-Content pages are pre-rendered HTML. Only `/api/*` runs on the server, because those endpoints hold the Apps Script secret.
+Content pages are pre-rendered HTML. Only `/api/*` runs on the server, because those endpoints hold the backend secret.
 
 ## Quick start
 
@@ -44,14 +44,14 @@ Change a price once in `pricing.ts` and it updates the cards, the cottage page, 
 2. In Vercel: **Add New → Project**, import the repo. Framework is detected as Astro.
 3. Add environment variables (see `docs/ENVIRONMENT.md`). Start with `BOOKING_MODE=mock` on a preview deployment.
 4. Deploy. Point your domain at Vercel under **Settings → Domains**, then set `PUBLIC_SITE_URL` to it.
-5. When the backend checks in `docs/BACKEND_INTEGRATION.md` pass, set `BOOKING_MODE=live`, `APPS_SCRIPT_URL` and `APPS_SCRIPT_SECRET` on **Production** only.
+5. Deploy the new backend (`docs/BACKEND_INTEGRATION.md`), set `APPS_SCRIPT_URL` and `APPS_SCRIPT_SECRET`, test with `BOOKING_MODE=dryrun`, then set `BOOKING_MODE=live` on **Production** only.
 
 Netlify works the same way with `@astrojs/netlify` in place of `@astrojs/vercel` in `astro.config.mjs`.
 
 ## Docs
 
 - `docs/ENVIRONMENT.md` — every environment variable
-- `docs/BACKEND_INTEGRATION.md` — how the site talks to Apps Script, and the proposed script changes
+- `docs/BACKEND_INTEGRATION.md` — the new backend: sheet tabs, setup steps, actions and checks
 - `docs/MEDIA.md` — replacing placeholder photos and videos
 - `docs/ANALYTICS.md` — turning on Google Analytics and Meta Pixel
 - `docs/TESTING.md` — what was tested and how

@@ -1,5 +1,6 @@
-// Server-only client for the existing Floatopia Apps Script web app.
-// The URL and secret come from environment variables and never reach the browser.
+// Server-only client for the NEW website booking backend (backend/website-booking-backend.gs),
+// a separate Apps Script on the "Floatopia Waves Website Bookings" sheet. The existing
+// Floatopia Apps Script is not called. URL and secret come from env vars, never the browser.
 import { APPS_SCRIPT_URL, APPS_SCRIPT_SECRET, BOOKING_MODE } from "astro:env/server";
 import { fallbackConfig, type BookingConfig, type Quote } from "@/lib/booking-rules";
 
@@ -8,7 +9,10 @@ export type SubmitResult =
   | { ok: true; reference: string; duplicate?: boolean }
   | { ok: false; error: string; retryable: boolean };
 
-export const isMock = () => BOOKING_MODE !== "live";
+export const isMock = () => BOOKING_MODE === "mock";
+export const isDryRun = () => BOOKING_MODE === "dryrun";
+/** True whenever a submission cannot create a real booking. */
+export const isTestMode = () => BOOKING_MODE !== "live";
 const configured = () => Boolean(APPS_SCRIPT_URL && APPS_SCRIPT_SECRET);
 
 const TIMEOUT_MS = 25_000;
@@ -72,10 +76,7 @@ export async function getAvailability(): Promise<{ ok: true; data: Availability 
   return { ok: true, data: { cottages: j.cottages!, taken } };
 }
 
-/**
- * Booking rules. Uses the backend's `getConfig` when the script supports it (proposed change #1),
- * otherwise the site's own config with the backend's cottage count.
- */
+/** Booking rules from the backend's Config tab, falling back to the site's own config. */
 export async function getConfig(): Promise<BookingConfig> {
   if (isMock()) return fallbackConfig(2);
   const r = await call<{ success?: boolean; config?: Partial<BookingConfig> }>("getConfig", {}, 10_000);
@@ -88,14 +89,15 @@ export async function getConfig(): Promise<BookingConfig> {
       source: "backend",
       cottages: num(c.cottages, base.cottages),
       rate: num(c.rate, base.rate),
-      includedGuests: num(c.includedGuests, base.includedGuests),
-      extraGuestFee: num(c.extraGuestFee, base.extraGuestFee),
       maxGuests: num(c.maxGuests, base.maxGuests),
       deposit: num(c.deposit, base.deposit),
-      depositPolicy: typeof c.depositPolicy === "string" ? c.depositPolicy : base.depositPolicy,
-      rentals: Array.isArray(c.rentals) && c.rentals.length ? base.rentals.map((r) => {
+      depositPolicy: typeof c.depositPolicy === "string" && c.depositPolicy ? c.depositPolicy : base.depositPolicy,
+      startTime: typeof c.startTime === "string" && c.startTime ? c.startTime : base.startTime,
+      endTime: typeof c.endTime === "string" && c.endTime ? c.endTime : base.endTime,
+      rentals: Array.isArray(c.rentals) ? base.rentals.flatMap((r) => {
+        // Only rentals the backend lists are offered; the backend's price and max quantity win.
         const b = c.rentals!.find((x) => x.id === r.id || x.id === r.legacyId);
-        return b ? { ...r, price: num(b.price, r.price) } : r;
+        return b ? [{ ...r, price: num(b.price, r.price), maxQty: Math.floor(num(b.maxQty, r.maxQty)) }] : [];
       }) : base.rentals,
       paymentAccounts: Array.isArray(c.paymentAccounts) && c.paymentAccounts.length ? c.paymentAccounts : base.paymentAccounts,
     };
@@ -118,7 +120,11 @@ export type SubmitInput = {
   utm?: Record<string, string>;
 };
 
-/** Sends a booking using the existing `submitCustomerBooking` contract, plus new optional fields. */
+/**
+ * Sends a booking to the new backend. The backend recomputes every price from its own Config tab,
+ * re-checks availability (its own sheet plus a read-only look at the existing calendar) inside a
+ * lock, and rejects the booking if anything differs. It is idempotent on submissionId.
+ */
 export async function submitBooking(b: SubmitInput): Promise<SubmitResult> {
   if (isMock()) {
     await new Promise((r) => setTimeout(r, 900));
@@ -129,40 +135,20 @@ export async function submitBooking(b: SubmitInput): Promise<SubmitResult> {
     return { ok: true, reference: ref };
   }
   const q = b.quote;
-  const r = await call<{ success?: boolean; reference?: string; error?: string; duplicate?: boolean }>("submitCustomerBooking", {
+  const r = await call<{ success?: boolean; reference?: string; error?: string; code?: string; duplicate?: boolean; dryRun?: boolean }>("submitBooking", {
+    dryRun: isDryRun(),
     booking: {
       submissionId: b.submissionId,
       date: b.date,
       name: b.name,
       mobile: b.mobile,
+      email: b.email,
       facebook: b.facebook,
       guests: b.guests,
-      rentals: q.rentalLines.map((l) => ({ label: l.label, qty: l.qty, unit: l.unit, amount: l.amount })),
-      cottageRate: q.cottageRate,
-      rentalsTotal: q.rentalsTotal,
-      total: q.total,
-      originalAmount: q.total,
-      discountAmount: 0,
-      couponCode: "",
-      couponName: "",
-      couponDescription: "",
-      discountType: "",
-      discountValue: 0,
-      deposit: q.deposit,
-      balance: Math.max(0, q.total - b.payment.amount),
-      paymentMethod: b.payment.method,
-      amountTransferred: b.payment.amount,
-      paymentReference: b.payment.reference,
-      paymentDate: b.payment.paymentDate,
-      status: "Pending Payment Verification",
-      paymentStatus: "Pending Verification",
+      rentals: q.rentalLines.map((l) => ({ id: l.id, qty: l.qty })),
+      expectedTotal: q.total,
+      payment: b.payment,
       file: { name: b.file.name, mimeType: b.file.type, base64: b.file.base64 },
-      // New fields. Ignored by the current script until it is updated (proposed change #5).
-      email: b.email,
-      includedGuests: q.includedGuests,
-      extraGuests: q.extraGuests,
-      extraGuestFee: q.extraGuestFee,
-      extraGuestsTotal: q.extraGuestsTotal,
       source: "website",
       utm: b.utm ?? {},
     },
@@ -173,10 +159,13 @@ export async function submitBooking(b: SubmitInput): Promise<SubmitResult> {
     return { ok: false, error: r.timedOut ? "timeout" : r.error, retryable: true };
   }
   if (r.json.success === true && r.json.reference) return { ok: true, reference: r.json.reference, duplicate: r.json.duplicate };
+  if (r.json.code === "date_full") return { ok: false, error: "date_full", retryable: false };
+  if (r.json.code === "price_changed") return { ok: false, error: "price_changed", retryable: false };
+  if (r.json.code === "busy") return { ok: false, error: "The booking system is busy. Please try again in a moment.", retryable: true };
   return { ok: false, error: r.json.error || "The booking was not accepted.", retryable: false };
 }
 
-/** Status lookup by submission ID. Needs proposed change #4; returns "unsupported" until then. */
+/** Status lookup by submission ID, used to recover after a timeout. */
 export async function getSubmissionStatus(submissionId: string): Promise<{ state: "saved"; reference: string } | { state: "not_found" | "unsupported" | "error" }> {
   if (isMock()) {
     const ref = mockSubmissions.get(submissionId);

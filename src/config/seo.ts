@@ -5,18 +5,18 @@ import { cottage } from "./pricing";
 export const seo = {
   home: {
     title: "Floatopia Waves | Floating Cottage & Ocean Adventures on Samal Island",
-    description: "Stay overnight on a floating cottage off Samal Island, Davao del Norte. Jetski, paddle boarding, snorkeling and island nights on the water. Check dates and book online.",
+    description: "Spend the day on a floating cottage off Samal Island, Davao del Norte. Jetski, paddle boarding and snorkeling right from the water. Check dates and book online.",
   },
   cottage: {
-    title: "Overnight Floating Cottage on Samal Island | Floatopia Waves",
-    description: `Book the Floatopia Waves floating cottage on Samal Island: ₱${cottage.rate.toLocaleString()} overnight for up to ${cottage.includedGuests} guests, check-in ${cottage.checkIn}, check-out ${cottage.checkOut}.`,
+    title: "Day-Use Floating Cottage on Samal Island | Floatopia Waves",
+    description: `Book the Floatopia Waves floating cottage on Samal Island: ₱${cottage.rate.toLocaleString()} for the day, ${cottage.startTime} to ${cottage.endTime}, for groups of up to ${cottage.maxGuests}.`,
   },
   activities: {
     title: "Samal Island Activities: Jetski, Paddle Board & Snorkel Rentals | Floatopia Waves",
     description: "Jetski rides, paddle boards, snorkels, underwater cameras, drone shots and mini videoke at Floatopia Waves on Samal Island. See current prices and add them to your booking.",
   },
   booking: {
-    title: "Book Your Stay | Floatopia Waves Floating Cottage, Samal Island",
+    title: "Book Your Day | Floatopia Waves Floating Cottage, Samal Island",
     description: "Check live availability and book the Floatopia Waves floating cottage on Samal Island. Pick a date, add rentals, pay your deposit and get your booking reference.",
   },
   gallery: {
@@ -41,7 +41,7 @@ export function businessJsonLd(siteUrl: string) {
   const sameAs = [c.facebookUrl, c.instagramUrl, c.tiktokUrl].filter(Boolean);
   return {
     "@context": "https://schema.org",
-    "@type": ["LodgingBusiness", "TouristAttraction"],
+    "@type": ["TouristAttraction", "LocalBusiness"],
     name: business.legalName,
     alternateName: business.name,
     url: siteUrl,
@@ -58,8 +58,6 @@ export function businessJsonLd(siteUrl: string) {
     ...(c.phone ? { telephone: c.phone } : {}),
     ...(c.email ? { email: c.email } : {}),
     ...(sameAs.length ? { sameAs } : {}),
-    checkinTime: "16:30",
-    checkoutTime: "07:00",
     priceRange: `₱${cottage.rate.toLocaleString()}`,
     currenciesAccepted: "PHP",
   };

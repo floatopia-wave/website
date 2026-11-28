@@ -8,20 +8,19 @@
 export type Peso = number;
 
 export const cottage = {
-  name: "Overnight Floating Cottage",
-  rate: 6000 as Peso,
-  includedGuests: 15,
-  extraGuestFee: 200 as Peso,
-  /** Highest total guests the booking form accepts. Current live limit is 45; OWNER TO CONFIRM. */
+  name: "Day-Use Floating Cottage",
+  /** One flat rate per cottage per day, whatever the group size (up to maxGuests). */
+  rate: 4500 as Peso,
+  /** Highest group size the booking form accepts (same as the current live booking page). */
   maxGuests: 45,
-  checkIn: "4:30 PM",
-  checkOut: "7:00 AM",
-  bookingModel: "Overnight only",
+  startTime: "8:00 AM",
+  endTime: "4:00 PM",
+  bookingModel: "Day use only (no overnight stays)",
 } as const;
 
 /**
  * Deposit currently required by the live booking page (₱2,000, non-refundable, date change allowed).
- * Replaced by the backend's value once `getConfig` exists. OWNER TO CONFIRM for the ₱6,000 rate.
+ * The new website backend's `getConfig` value wins when it is deployed.
  */
 export const deposit = {
   amount: 2000 as Peso,
@@ -67,7 +66,7 @@ export const rentals: Rental[] = [
   },
   {
     id: "paddle-day", legacyId: "paddle-day", name: "Paddle Board, Whole Day", price: 1000, unit: "day", priceLabel: "/day",
-    short: "Keep a board for your whole stay and paddle whenever the water calls.",
+    short: "Keep a board for the whole day and paddle whenever the water calls.",
     qtyLabel: "boards", maxQty: 4, confirmationNote: EQUIPMENT, mediaKey: "rental.paddleDay",
   },
   {
@@ -89,7 +88,7 @@ export const rentals: Rental[] = [
   },
   {
     id: "videoke", legacyId: "speaker", name: "Mini Videoke", price: 300, unit: "booking", priceLabel: "",
-    short: "Because no Filipino island night is complete without a song.",
+    short: "Because no Filipino barkada day is complete without a song.",
     qtyLabel: "sets", maxQty: 1, confirmationNote: EQUIPMENT, mediaKey: "rental.videoke",
   },
 ];

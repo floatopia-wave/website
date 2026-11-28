@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { getAvailability, getConfig, submitBooking, isMock } from "@/lib/apps-script.server";
+import { getAvailability, getConfig, submitBooking, isTestMode } from "@/lib/apps-script.server";
 import { json, rateLimited, clientIp, sameOrigin } from "@/lib/http.server";
 import {
   cleanSelection, hasErrors, manilaToday, normalizeMobile, quote, validateDetails, validatePayment,
@@ -75,8 +75,8 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     return json({ ok: false, error: "Please upload your payment file again." }, 422);
   const safeName = String(f.name || "payment").replace(/[^\w.\- ]+/g, "_").slice(0, 80);
 
-  // Availability re-check right before saving. The final, race-free check belongs inside
-  // Apps Script under LockService (proposed backend change #3).
+  // Early availability check for a friendly message. The final, race-free check happens inside
+  // the backend under LockService.
   const av = await getAvailability();
   if (!av.ok) return json({ ok: false, error: "We couldn't confirm availability. Your booking was not sent. Please try again." }, 503);
   if ((av.data.taken[details.date] ?? 0) >= av.data.cottages)
@@ -87,7 +87,9 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     file: { name: safeName, type: String(f.type), base64: f.base64 },
     utm: Object.fromEntries(Object.entries(b.utm ?? {}).filter(([k]) => /^utm_\w+$/.test(k)).map(([k, v]) => [k, String(v).slice(0, 100)])),
   });
-  if (r.ok) return json({ ok: true, reference: r.reference, duplicate: !!r.duplicate, quote: q, testMode: isMock() });
+  if (r.ok) return json({ ok: true, reference: r.reference, duplicate: !!r.duplicate, quote: q, testMode: isTestMode() });
+  if (r.error === "date_full") return json({ ok: false, error: "Sorry, this date was just fully booked. Please choose another date.", code: "date_full" }, 409);
+  if (r.error === "price_changed") return json({ ok: false, error: "Prices were updated while you were booking. Please refresh the page and review your summary.", code: "price_changed_backend" }, 409);
   if (r.error === "timeout") return json({ ok: false, code: "uncertain", error: "We're still waiting for confirmation. Don't pay again. We'll check if your booking was saved." }, 504);
   return json({ ok: false, error: r.error, code: r.retryable ? "retry" : "rejected" }, r.retryable ? 502 : 422);
 };
