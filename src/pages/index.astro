@@ -14,7 +14,7 @@ const preview = gallery.slice(0, 6);
 const why = [
   { Icon: Anchor, title: "A cottage that actually floats", text: "Not a beachfront table with a sea view. You spend the day on the water itself." },
   { Icon: Waves, title: "The ocean is the activity", text: "Jetski, paddle boards and snorkel gear, right from your deck." },
-  { Icon: Users, title: `One rate for up to ${cottage.maxGuests}`, text: `${peso(cottage.rate)} covers the cottage for your whole group, up to ${cottage.maxGuests} guests.` },
+  { Icon: Users, title: `One rate for up to ${cottage.includedGuests}`, text: `${peso(cottage.rate)} covers up to ${cottage.includedGuests} guests, with a free boat ride from Bakhawan Resort. Bigger group? ${peso(cottage.extraGuestFee)} per extra guest.` },
   { Icon: Compass, title: "Adventures you'll retell", text: "The kind of trip your group chat will still be talking about next year." },
   { Icon: Mountain, title: "Samal Island all around you", text: `Island air and open water off ${business.location.area}, ${business.location.province}.` },
 ];
@@ -63,7 +63,7 @@ const why = [
         <div class="absolute -right-3 -bottom-8 w-56 rounded-2xl bg-sun-400 p-5 text-deep-900 shadow-lift sm:-right-8">
           <p class="text-[0.68rem] font-extrabold uppercase tracking-[0.18em]">Day-use rate</p>
           <p class="mt-1 font-display text-4xl font-bold">{peso(cottage.rate)}</p>
-          <p class="mt-1 text-sm font-semibold">For groups of up to {cottage.maxGuests}</p>
+          <p class="mt-1 text-sm font-semibold">Up to {cottage.includedGuests} guests</p>
         </div>
       </div>
       <div class="lg:col-span-6">
@@ -75,7 +75,7 @@ const why = [
         <dl class="reveal mt-10 grid grid-cols-3 divide-x divide-deep-900/10 border-y border-deep-900/10">
           <div class="py-5 pr-4"><dt class="text-xs font-bold uppercase tracking-[0.16em] text-muted">From</dt><dd class="mt-1 font-display text-xl font-semibold sm:text-2xl">{cottage.startTime}</dd></div>
           <div class="px-4 py-5"><dt class="text-xs font-bold uppercase tracking-[0.16em] text-muted">Until</dt><dd class="mt-1 font-display text-xl font-semibold sm:text-2xl">{cottage.endTime}</dd></div>
-          <div class="py-5 pl-4"><dt class="text-xs font-bold uppercase tracking-[0.16em] text-muted">Guests</dt><dd class="mt-1 font-display text-xl font-semibold sm:text-2xl">Up to {cottage.maxGuests}</dd></div>
+          <div class="py-5 pl-4"><dt class="text-xs font-bold uppercase tracking-[0.16em] text-muted">Guests</dt><dd class="mt-1 font-display text-xl font-semibold sm:text-2xl">{cottage.includedGuests} incl.</dd></div>
         </dl>
         <a href="/floating-cottage" class="link-arrow reveal mt-8">Discover the cottage <ArrowRight size={16} /></a>
       </div>

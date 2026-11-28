@@ -13,7 +13,7 @@ const msg = messengerLink("Hi Floatopia! I have a question about booking.");
       <div class="max-w-3xl">
         <p class="eyebrow">Book your day</p>
         <h1 class="mt-4 text-display font-semibold">Reserve your day on the water.</h1>
-        <p class="mt-4 text-lg text-muted">{peso(cottage.rate)} per cottage for up to {cottage.maxGuests} guests · {cottage.startTime} to {cottage.endTime}</p>
+        <p class="mt-4 text-lg text-muted">{peso(cottage.rate)} for up to {cottage.includedGuests} guests (+{peso(cottage.extraGuestFee)} per extra guest) · {cottage.startTime} to {cottage.endTime}</p>
         <ul class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-deep-900/80">
           <li class="flex items-center gap-2"><CalendarCheck size={18} className="text-sea-500" /> Live availability</li>
           <li class="flex items-center gap-2"><Receipt size={18} className="text-sea-500" /> Instant booking reference</li>

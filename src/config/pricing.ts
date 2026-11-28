@@ -9,8 +9,11 @@ export type Peso = number;
 
 export const cottage = {
   name: "Day-Use Floating Cottage",
-  /** One flat rate per cottage per day, whatever the group size (up to maxGuests). */
+  /** Rate per cottage per day, covering up to includedGuests. */
   rate: 4500 as Peso,
+  includedGuests: 25,
+  /** Per guest above includedGuests. */
+  extraGuestFee: 100 as Peso,
   /** Highest group size the booking form accepts (same as the current live booking page). */
   maxGuests: 45,
   startTime: "8:00 AM",

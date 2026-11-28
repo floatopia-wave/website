@@ -16,9 +16,10 @@
 - [x] Messenger username `floatopiawaves` confirmed
 - [ ] Street address or landmark, Google Maps embed and directions link, coordinates
 - [ ] Logo (SVG) and favicon
-- [ ] Cottage amenities, how guests get there, what to bring, house rules (`content.ts`)
+- [x] Cottage inclusions and getting there (from the owner's customer message)
+- [ ] What to bring, house rules (`content.ts`)
 - [ ] The real Floatopia story for the About page (`content.ts`)
-- [ ] Maximum guests (site uses 45, the current limit)
+- [x] Pricing: ₱4,500 for 25 guests, ₱100 per extra guest, 45 max
 - [ ] Is Mini Videoke the same item as "Speaker with Mic"? (mapped to the old `speaker` id)
 - [ ] Is a Facebook profile link required? (optional on the new site)
 

@@ -49,7 +49,7 @@ const WB = {
     'Name', 'Mobile', 'Email', 'Facebook', 'Guests',
     'Cottage Rate', 'Rentals', 'Rentals Total', 'Total', 'Deposit Due', 'Amount Sent', 'Balance',
     'Payment Method', 'Payment Reference', 'Payment Date', 'Proof File', 'Source', 'UTM', 'Staff Notes',
-    'Reviewed By', 'Reviewed At',
+    'Reviewed By', 'Reviewed At', 'Extra Guests', 'Extra Guests Total',
   ],
   COL: { STATUS: 5, PAYMENT_STATUS: 6, STAFF_NOTES: 25, REVIEWED_BY: 26, REVIEWED_AT: 27 },
   ITEM_HEADERS: ['Reference', 'Booking Date', 'Rental ID', 'Rental Name', 'Qty', 'Unit Price', 'Amount'],
@@ -131,6 +131,8 @@ function readConfig_() {
     bookingsOpen: bool('bookingsOpen', true),
     cottages: Math.max(1, Math.floor(num('cottages', 2))),
     rate: num('rate', 4500),
+    includedGuests: Math.max(1, Math.floor(num('includedGuests', 25))),
+    extraGuestFee: Math.max(0, num('extraGuestFee', 100)),
     maxGuests: Math.max(1, Math.floor(num('maxGuests', 45))),
     deposit: num('deposit', 2000),
     depositPolicy: str('depositPolicy', ''),
@@ -153,6 +155,8 @@ function publicConfig_(c) {
     bookingsOpen: c.bookingsOpen,
     cottages: c.cottages,
     rate: c.rate,
+    includedGuests: c.includedGuests,
+    extraGuestFee: c.extraGuestFee,
     maxGuests: c.maxGuests,
     deposit: c.deposit,
     depositPolicy: c.depositPolicy,
@@ -258,7 +262,9 @@ function submitBooking_(b, dryRun) {
     lines.push({ id: r.id, name: r.name, qty: qty, unitPrice: r.price, amount: qty * r.price });
   }
   const rentalsTotal = lines.reduce(function (s, l) { return s + l.amount; }, 0);
-  const total = cfg.rate + rentalsTotal;
+  const extraGuests = Math.max(0, guests - cfg.includedGuests);
+  const extraGuestsTotal = extraGuests * cfg.extraGuestFee;
+  const total = cfg.rate + extraGuestsTotal + rentalsTotal;
   const depositDue = Math.min(cfg.deposit, total);
   if (Number(b.expectedTotal) !== total) return fail_('Prices were updated. Please refresh and review your summary.', 'price_changed');
 
@@ -319,6 +325,7 @@ function submitBooking_(b, dryRun) {
       name, "'" + mobile, email, facebook, guests,
       cfg.rate, lines.map(function (l) { return l.name + ' × ' + l.qty; }).join(', '), rentalsTotal, total, depositDue, amount, Math.max(0, total - amount),
       method, "'" + payRef, payDate, file.getUrl(), clean_(b.source, 20) || 'website', JSON.stringify(cleanUtm_(b.utm)), '',
+      '', '', extraGuests, extraGuestsTotal,
     ]);
     if (lines.length) {
       const items = ss.getSheetByName(WB.TABS.ITEMS);
@@ -327,7 +334,7 @@ function submitBooking_(b, dryRun) {
     }
     SpreadsheetApp.flush();
     log_('submitBooking', submissionId, reference, 'saved', date + ' · total ' + total);
-    result = { success: true, reference: reference, notify: { reference: reference, date: date, name: name, mobile: mobile, guests: guests, total: total, amount: amount, method: method, lines: lines, fileUrl: file.getUrl() } };
+    result = { success: true, reference: reference, notify: { reference: reference, date: date, name: name, mobile: mobile, guests: guests, extraGuests: extraGuests, extraGuestsTotal: extraGuestsTotal, total: total, amount: amount, method: method, lines: lines, fileUrl: file.getUrl() } };
   } finally {
     lock.releaseLock();
   }
@@ -399,7 +406,7 @@ function notifyTelegram_(n, cfg) {
     '<b>New website booking</b> ' + esc(n.reference),
     'Date: ' + esc(n.date) + ' (' + esc(cfg.startTime) + '–' + esc(cfg.endTime) + ')',
     'Name: ' + esc(n.name) + ' · ' + esc(n.mobile),
-    'Guests: ' + n.guests,
+    'Guests: ' + n.guests + (n.extraGuests ? ' (' + n.extraGuests + ' extra = ' + peso(n.extraGuestsTotal) + ')' : ''),
     n.lines.length ? 'Rentals: ' + esc(n.lines.map(function (l) { return l.name + ' × ' + l.qty; }).join(', ')) : 'Rentals: none',
     'Total: ' + peso(n.total) + ' · Sent: ' + peso(n.amount) + ' via ' + esc(n.method),
     'Proof: ' + esc(n.fileUrl),
@@ -562,7 +569,7 @@ function setupWebsiteBookingSheet() {
   bookings.getRange('D2:D').setNumberFormat('@');
   bookings.getRange('E2:E').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(WB.STATUSES, true).setAllowInvalid(true).build());
   const hdr = bookings.getRange(1, 1, 1, WB.BOOKING_HEADERS.length);
-  if (!String(bookings.getRange(1, WB.COL.REVIEWED_BY).getValue())) hdr.setValues([WB.BOOKING_HEADERS]).setFontWeight('bold');
+  if (!String(bookings.getRange(1, WB.BOOKING_HEADERS.length).getValue())) hdr.setValues([WB.BOOKING_HEADERS]).setFontWeight('bold');
   ensure(WB.TABS.ITEMS, WB.ITEM_HEADERS);
   ensure(WB.TABS.BLOCKED, WB.BLOCKED_HEADERS);
   ensure(WB.TABS.LOG, WB.LOG_HEADERS);

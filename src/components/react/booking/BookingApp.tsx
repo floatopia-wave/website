@@ -311,9 +311,15 @@ export default function BookingApp({ messengerUrl }: Props) {
               <Field id="bk-guests" label="Number of guests" error={errors.guests}>
                 <div className="flex flex-wrap items-center gap-4">
                   <Stepper id="bk-guests" label="guests" value={details.guests} min={0} max={cfg.maxGuests} onChange={(n) => setDetails({ ...details, guests: n })} />
-                  <span className="text-sm text-muted">One flat rate for up to {cfg.maxGuests} guests</span>
+                  <span className="text-sm text-muted">{cfg.extraGuestFee > 0 ? `${cfg.includedGuests} guests included · up to ${cfg.maxGuests}` : `One flat rate for up to ${cfg.maxGuests} guests`}</span>
                 </div>
               </Field>
+              {q.extraGuests > 0 && (
+                <p className="flex gap-2 rounded-xl bg-foam-100 p-4 text-sm text-deep-900">
+                  <Info size={18} className="flex-none text-sea-600" />
+                  <span>{q.extraGuests} guest{q.extraGuests === 1 ? "" : "s"} over {q.includedGuests} × {peso(q.extraGuestFee)} = <strong>{peso(q.extraGuestsTotal)}</strong>, added to your total.</span>
+                </p>
+              )}
               {/* Honeypot: hidden from people, tempting to bots. */}
               <div className="hidden" aria-hidden="true"><label htmlFor="bk-website">Website</label><input id="bk-website" tabIndex={-1} autoComplete="off" /></div>
             </section>
@@ -358,7 +364,8 @@ export default function BookingApp({ messengerUrl }: Props) {
                 <Row k="Guests" v={details.guests} />
               </dl>
               <dl className="mt-4 space-y-3 p-1">
-                <Row k="Floating cottage, day use" v={peso(q.cottageRate)} />
+                <Row k={q.extraGuestFee > 0 ? `Floating cottage, day use (up to ${q.includedGuests} guests)` : "Floating cottage, day use"} v={peso(q.cottageRate)} />
+                {q.extraGuests > 0 && <Row k={`${q.extraGuests} extra guest${q.extraGuests === 1 ? "" : "s"} × ${peso(q.extraGuestFee)}`} v={peso(q.extraGuestsTotal)} />}
                 {q.rentalLines.map((l) => <Row key={l.id} k={`${l.label} × ${l.qty}`} v={peso(l.amount)} />)}
                 {q.rentalLines.length === 0 && <Row k="Rentals" v="None" muted />}
                 <div className="border-t border-deep-900/10 pt-3"><Row strong k="Total" v={peso(q.total)} /></div>
@@ -478,6 +485,7 @@ export default function BookingApp({ messengerUrl }: Props) {
               <Row k="Date" v={date ? formatDate(date, { month: "short", day: "numeric", year: "numeric" }) : "—"} />
               <Row k="Guests" v={details.guests || "—"} />
               <Row k="Cottage" v={peso(q.cottageRate)} />
+              {q.extraGuests > 0 && <Row k={`+${q.extraGuests} guests`} v={peso(q.extraGuestsTotal)} />}
               {q.rentalLines.map((l) => <Row key={l.id} k={`${l.label} × ${l.qty}`} v={peso(l.amount)} />)}
               <div className="border-t border-deep-900/10 pt-3"><Row strong k="Total" v={peso(q.total)} /></div>
               <Row k="Deposit" v={peso(q.deposit)} muted />

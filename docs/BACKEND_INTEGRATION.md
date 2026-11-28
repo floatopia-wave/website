@@ -13,8 +13,8 @@ on the server (`src/lib/apps-script.server.ts`).
 
 ## Booking model
 
-Day use only: ₱4,500 per cottage, 8:00 AM to 4:00 PM, 1–45 guests, ₱2,000 deposit (non-refundable, date
-change allowed), 2 cottages per day. No overnight stays and no extra-guest fees. All of these live in the
+Day use only: ₱4,500 per cottage for up to 25 guests, ₱100 per additional guest (45 max), 8:00 AM to
+4:00 PM, ₱2,000 deposit (non-refundable, date change allowed), 2 cottages per day. No overnight stays. All of these live in the
 sheet's **Config** tab, so you can change them without a deploy. `src/config/pricing.ts` holds the same values
 as the fallback shown on content pages.
 
@@ -105,6 +105,6 @@ the existing script to also count the new sheet; (c) move all booking channels t
 
 ## Offline checks
 
-`npm run test:backend` runs the script against fake Sheets/Drive/Lock/Telegram services (27 checks, including Telegram buttons: secret, config,
+`npm run test:backend` runs the script against fake Sheets/Drive/Lock/Telegram services (30 checks, including Telegram buttons and extra-guest pricing: secret, config,
 legacy merge, blocked dates, price tamper, inactive rental, dry run, save, duplicate, date full, validation,
 fail-closed).

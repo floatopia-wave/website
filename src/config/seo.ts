@@ -9,7 +9,7 @@ export const seo = {
   },
   cottage: {
     title: "Day-Use Floating Cottage on Samal Island | Floatopia Waves",
-    description: `Book the Floatopia Waves floating cottage on Samal Island: ₱${cottage.rate.toLocaleString()} for the day, ${cottage.startTime} to ${cottage.endTime}, for groups of up to ${cottage.maxGuests}.`,
+    description: `Book the Floatopia Waves floating cottage on Samal Island: ₱${cottage.rate.toLocaleString()} for the day, ${cottage.startTime} to ${cottage.endTime}, for up to ${cottage.includedGuests} guests. Free boat ride from Bakhawan Resort.`,
   },
   activities: {
     title: "Samal Island Activities: Jetski, Paddle Board & Snorkel Rentals | Floatopia Waves",

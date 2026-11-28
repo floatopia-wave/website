@@ -6,7 +6,7 @@ import { bookHref } from "@/config/navigation";
   <div class="mx-auto flex max-w-xl items-center justify-between gap-4">
     <div class="leading-tight">
       <p class="text-[0.7rem] font-bold uppercase tracking-[0.16em] text-sea-600">Day use · {cottage.startTime}–{cottage.endTime}</p>
-      <p class="font-display text-lg font-semibold text-deep-900">{peso(cottage.rate)} <span class="text-sm font-medium text-muted">· up to {cottage.maxGuests} guests</span></p>
+      <p class="font-display text-lg font-semibold text-deep-900">{peso(cottage.rate)} <span class="text-sm font-medium text-muted">· up to {cottage.includedGuests} guests</span></p>
     </div>
     <a href={bookHref} class="btn btn-primary btn-sm px-5">Book now</a>
   </div>

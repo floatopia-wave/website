@@ -7,13 +7,14 @@ import Faq from "@/components/Faq.astro";
 import BookingCta from "@/components/BookingCta.astro";
 import { media } from "@/config/media";
 import { cottage, deposit, peso } from "@/config/pricing";
-import { cottageContent, cottageFaq } from "@/config/content";
+import { cottageContent, cottageFaq, cottageInclusions } from "@/config/content";
 import { seo } from "@/config/seo";
-import { ArrowRight, Clock, Users, Sun, Info } from "lucide-react";
+import { ArrowRight, Clock, Users, UserPlus, Sun, Info, Ship, Droplets, Flame, Waves, Baby, ArrowDownToLine, LifeBuoy, ShieldCheck, Bath, PlugZap, Check } from "lucide-react";
+
+const inclusionIcons = { boat: Ship, water: Droplets, grill: Flame, pool: Waves, slide: Baby, jump: ArrowDownToLine, lifejacket: LifeBuoy, lifeguard: ShieldCheck, cr: Bath, power: PlugZap } as Record<string, typeof Check>;
 
 const markPlaceholders = import.meta.env.PUBLIC_MARK_TEMP_MEDIA !== "false";
 const pending = [
-  { title: "What's on the cottage", items: cottageContent.amenities },
   { title: "Getting there", items: cottageContent.gettingThere ? [cottageContent.gettingThere] : [] },
   { title: "What to bring", items: cottageContent.whatToBring },
   { title: "House rules", items: cottageContent.houseRules },
@@ -21,16 +22,18 @@ const pending = [
 const facts = [
   { Icon: Sun, label: "Booking", value: cottage.bookingModel },
   { Icon: Clock, label: "Hours", value: `${cottage.startTime} to ${cottage.endTime}` },
-  { Icon: Users, label: "Group size", value: `Up to ${cottage.maxGuests} guests` },
+  { Icon: Users, label: "Included guests", value: `Up to ${cottage.includedGuests}` },
+  { Icon: UserPlus, label: "Extra guests", value: `${peso(cottage.extraGuestFee)} each, up to ${cottage.maxGuests} total` },
+  { Icon: Ship, label: "Getting there", value: "Free boat from Bakhawan Resort" },
 ];
-const offerLd = { "@context": "https://schema.org", "@type": "Offer", name: cottage.name, price: cottage.rate, priceCurrency: "PHP", url: "/booking", eligibleQuantity: { "@type": "QuantitativeValue", maxValue: cottage.maxGuests, unitText: "guests" } };
+const offerLd = { "@context": "https://schema.org", "@type": "Offer", name: cottage.name, price: cottage.rate, priceCurrency: "PHP", url: "/booking", eligibleQuantity: { "@type": "QuantitativeValue", maxValue: cottage.includedGuests, unitText: "guests" } };
 ---
 <BaseLayout title={seo.cottage.title} description={seo.cottage.description} overlayHeader jsonLd={[offerLd]}>
-  <PageHero eyebrow="The Floating Cottage" title="Your own floating<br/> world for the day." intro={`A full day on the water off Samal Island, for groups of up to ${cottage.maxGuests}.`} item={media["cottage.hero"]}>
+  <PageHero eyebrow="The Floating Cottage" title="Your own floating<br/> world for the day." intro={`A full day on the water off Samal Island, for up to ${cottage.includedGuests} guests, with a free boat ride from Bakhawan Resort.`} item={media["cottage.hero"]}>
     <div class="mt-8 flex flex-wrap gap-3">
       <span class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur">{peso(cottage.rate)} / day</span>
       <span class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur">{cottage.startTime} → {cottage.endTime}</span>
-      <span class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur">Up to {cottage.maxGuests} guests</span>
+      <span class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur">{cottage.includedGuests} guests included</span>
     </div>
   </PageHero>
 
@@ -41,7 +44,7 @@ const offerLd = { "@context": "https://schema.org", "@type": "Offer", name: cott
         <SectionHeading eyebrow="Overview" title="Spend the day on the sea, not beside it." />
         <div class="reveal mt-6 space-y-5 text-lg leading-relaxed text-muted">
           <p>The Floatopia Waves cottage sits out on the water, so the sea isn't the view, it's the neighborhood. The cottage is yours from {cottage.startTime} to {cottage.endTime} on the day you book.</p>
-          <p>It's built for groups. One flat rate covers up to {cottage.maxGuests} guests, which makes it an easy pick for family reunions, barkada trips, team outings and birthdays. Add jetski rides, paddle boards or snorkel gear to make it a full ocean day.</p>
+          <p>It's built for groups. One rate covers up to {cottage.includedGuests} guests ({peso(cottage.extraGuestFee)} for each guest after that), which makes it an easy pick for family reunions, barkada trips, team outings and birthdays. Add jetski rides, paddle boards or snorkel gear to make it a full ocean day.</p>
         </div>
         <ul class="reveal mt-10 grid gap-3 sm:grid-cols-2">
           {facts.map(({ Icon, label, value }) => (
@@ -57,11 +60,34 @@ const offerLd = { "@context": "https://schema.org", "@type": "Offer", name: cott
         <div class="card reveal p-7 sm:p-8 lg:sticky lg:top-28">
           <p class="eyebrow">Pricing</p>
           <p class="mt-4 font-display text-5xl font-bold">{peso(cottage.rate)}<span class="ml-2 align-middle text-base font-semibold text-muted">per day</span></p>
-          <p class="mt-2 text-muted">One cottage, {cottage.startTime} to {cottage.endTime}, for your group of up to {cottage.maxGuests} guests.</p>
+          <p class="mt-2 text-muted">One cottage, {cottage.startTime} to {cottage.endTime}, for up to {cottage.includedGuests} guests. {peso(cottage.extraGuestFee)} per additional guest, up to {cottage.maxGuests}.</p>
+          <ul class="mt-5 space-y-2 text-sm">
+            {cottageInclusions.slice(0, 4).map((i) => <li class="flex gap-2"><Check size={16} className="mt-0.5 flex-none text-sea-500" />{i.title}</li>)}
+            <li class="pl-6 text-muted"><a href="#inclusions" class="underline underline-offset-2 hover:text-deep-900">+ {cottageInclusions.length - 4} more included</a></li>
+          </ul>
           <p class="mt-5 flex gap-2 text-sm text-muted"><Info size={16} className="mt-0.5 flex-none text-sea-500" /> A {peso(deposit.amount)} deposit reserves your date. Rentals are optional and added separately.</p>
           <a href="/booking" class="btn btn-primary mt-6 w-full">Check availability <ArrowRight size={18} /></a>
         </div>
       </aside>
+    </div>
+  </section>
+
+  <!-- Inclusions -->
+  <section id="inclusions" class="scroll-mt-24 bg-deep-900 py-24 text-white sm:py-28">
+    <div class="container-x">
+      <SectionHeading light eyebrow="Included with every booking" title="Everything your group needs<br class='hidden sm:block' /> for a day on the water." />
+      <ul class="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {cottageInclusions.map((inc, i) => {
+          const Icon = inclusionIcons[inc.id] ?? Check;
+          return (
+            <li class="reveal rounded-2xl bg-white/[0.06] p-6 ring-1 ring-white/10" style={`transition-delay:${(i % 5) * 60}ms`}>
+              <span class="grid size-11 place-items-center rounded-full bg-sun-400 text-deep-900"><Icon size={20} /></span>
+              <h3 class="mt-5 text-lg font-semibold">{inc.title}</h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-white/70">{inc.text}</p>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   </section>
 

@@ -89,6 +89,9 @@ export async function getConfig(): Promise<BookingConfig> {
       source: "backend",
       cottages: num(c.cottages, base.cottages),
       rate: num(c.rate, base.rate),
+      // A backend without these settings charges a flat rate; mirror it so totals always agree.
+      includedGuests: c.includedGuests === undefined ? num(c.maxGuests, base.maxGuests) : num(c.includedGuests, base.includedGuests),
+      extraGuestFee: c.extraGuestFee === undefined ? 0 : num(c.extraGuestFee, base.extraGuestFee),
       maxGuests: num(c.maxGuests, base.maxGuests),
       deposit: num(c.deposit, base.deposit),
       depositPolicy: typeof c.depositPolicy === "string" && c.depositPolicy ? c.depositPolicy : base.depositPolicy,

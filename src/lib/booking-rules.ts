@@ -6,6 +6,8 @@ export type BookingConfig = {
   source: "backend" | "fallback";
   cottages: number;
   rate: number;
+  includedGuests: number;
+  extraGuestFee: number;
   maxGuests: number;
   deposit: number;
   depositPolicy: string;
@@ -19,6 +21,8 @@ export const fallbackConfig = (cottages = 2): BookingConfig => ({
   source: "fallback",
   cottages,
   rate: cottage.rate,
+  includedGuests: cottage.includedGuests,
+  extraGuestFee: cottage.extraGuestFee,
   maxGuests: cottage.maxGuests,
   deposit: deposit.amount,
   depositPolicy: deposit.policy,
@@ -35,6 +39,10 @@ export type QuoteLine = { id: string; label: string; qty: number; unitPrice: num
 export type Quote = {
   cottageRate: number;
   guests: number;
+  includedGuests: number;
+  extraGuests: number;
+  extraGuestFee: number;
+  extraGuestsTotal: number;
   rentalLines: QuoteLine[];
   rentalsTotal: number;
   total: number;
@@ -57,6 +65,8 @@ export function cleanSelection(sel: RentalSelection, cfg: BookingConfig): Rental
 export function quote(guests: number, sel: RentalSelection, cfg: BookingConfig): Quote {
   const g = whole(guests);
   const clean = cleanSelection(sel, cfg);
+  const extraGuests = Math.max(0, g - cfg.includedGuests);
+  const extraGuestsTotal = extraGuests * cfg.extraGuestFee;
   const rentalLines: QuoteLine[] = cfg.rentals
     .filter((r) => (clean[r.id] ?? 0) > 0)
     .map((r) => {
@@ -64,10 +74,10 @@ export function quote(guests: number, sel: RentalSelection, cfg: BookingConfig):
       return { id: r.id, label: r.name, qty, unitPrice: r.price, unit: r.unit, amount: qty * r.price };
     });
   const rentalsTotal = rentalLines.reduce((s, l) => s + l.amount, 0);
-  const total = cfg.rate + rentalsTotal;
+  const total = cfg.rate + extraGuestsTotal + rentalsTotal;
   const dep = Math.min(cfg.deposit, total);
   return {
-    cottageRate: cfg.rate, guests: g, rentalLines, rentalsTotal, total, deposit: dep, balance: total - dep,
+    cottageRate: cfg.rate, guests: g, includedGuests: cfg.includedGuests, extraGuests, extraGuestFee: cfg.extraGuestFee, extraGuestsTotal, rentalLines, rentalsTotal, total, deposit: dep, balance: total - dep,
   };
 }
 
