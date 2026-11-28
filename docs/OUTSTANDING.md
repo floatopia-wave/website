@@ -2,16 +2,17 @@
 
 ## Blocking
 
-- [ ] **GitHub repo.** Create an empty private repo and send its name; the site is pushed there.
-- [ ] **Deploy the new website backend** (steps in `BACKEND_INTEGRATION.md`). The existing script is not touched.
+- [x] GitHub repo: floatopia-wave/website
+- [x] New website backend deployed and live-tested.
 - [ ] **Host.** Vercel (recommended) or Netlify; domain name.
 - [ ] **Payment accounts.** GCash and PNB details were copied from the current booking page. Confirm in the sheet's Payment Accounts tab.
-- [ ] **Decide how staff see website bookings** (see "Known limitation" in `BACKEND_INTEGRATION.md`).
+- [x] Staff see website bookings via Telegram alerts with Approve/Reject buttons (separate bot).
 
 ## Business details to supply (nothing was invented)
 
-- [ ] Phone, email, Facebook page URL, Instagram/TikTok if any (`business.ts`)
-- [ ] Messenger username `floatopiawaves` was taken from the old site. Confirm it.
+- [x] Phone and email (added)
+- [ ] Facebook page URL, Instagram/TikTok if any (`business.ts`)
+- [x] Messenger username `floatopiawaves` confirmed
 - [ ] Street address or landmark, Google Maps embed and directions link, coordinates
 - [ ] Logo (SVG) and favicon
 - [ ] Cottage amenities, how guests get there, what to bring, house rules (`content.ts`)

@@ -32,7 +32,7 @@ const markPlaceholders = import.meta.env.PUBLIC_MARK_TEMP_MEDIA !== "false";
           )}
           <li class="flex gap-4 rounded-2xl border border-deep-900/10 p-5">
             <Phone className="flex-none text-sea-500" />
-            <div><p class="font-bold">Phone</p>{c.phone ? <a href={`tel:${c.phone.replace(/\s/g, "")}`} class="text-muted hover:text-deep-900">{c.phone}</a> : <p class="text-muted italic">Coming soon</p>}</div>
+            <div><p class="font-bold">Phone</p>{c.phone ? <a href={`tel:+63${c.phone.replace(/\s/g, "").replace(/^0/, "")}`} class="text-muted hover:text-deep-900">{c.phone}</a> : <p class="text-muted italic">Coming soon</p>}</div>
           </li>
           <li class="flex gap-4 rounded-2xl border border-deep-900/10 p-5">
             <Mail className="flex-none text-sea-500" />

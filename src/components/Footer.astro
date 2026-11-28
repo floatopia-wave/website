@@ -39,7 +39,7 @@ const socials = [
       <h2 class="text-xs font-bold uppercase tracking-[0.2em] text-sea-300">Find us</h2>
       <ul class="mt-5 space-y-4 text-sm text-white/75">
         <li class="flex gap-3"><MapPin size={18} className="mt-0.5 flex-none text-sea-400" /><span>{business.location.address ? `${business.location.address}, ` : ""}{locationLine}</span></li>
-        <li class="flex gap-3"><Phone size={18} className="mt-0.5 flex-none text-sea-400" />{c.phone ? <a href={`tel:${c.phone.replace(/\s/g, "")}`} class="hover:text-white">{c.phone}</a> : <span class="text-white/40 italic">Phone number coming soon</span>}</li>
+        <li class="flex gap-3"><Phone size={18} className="mt-0.5 flex-none text-sea-400" />{c.phone ? <a href={`tel:+63${c.phone.replace(/\s/g, "").replace(/^0/, "")}`} class="hover:text-white">{c.phone}</a> : <span class="text-white/40 italic">Phone number coming soon</span>}</li>
         <li class="flex gap-3"><Mail size={18} className="mt-0.5 flex-none text-sea-400" />{c.email ? <a href={`mailto:${c.email}`} class="hover:text-white">{c.email}</a> : <span class="text-white/40 italic">Email coming soon</span>}</li>
       </ul>
       {socials.length > 0 && (

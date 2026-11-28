@@ -22,12 +22,11 @@ export const business = {
     geo: null as { lat: number; lng: number } | null,
   },
   contact: {
-    /** Primary phone, e.g. "0917 000 0000". Not supplied yet. */
-    phone: null as string | null,
-    email: null as string | null,
+    /** Primary phone (supplied by the owner). */
+    phone: "0953 377 3225" as string | null,
+    email: "junjunzxcv@gmail.com" as string | null,
     /**
-     * Messenger username, from the previous floatopia site (m.me/floatopiawaves).
-     * OWNER TO CONFIRM before launch.
+     * Messenger username (m.me/floatopiawaves). Confirmed by the owner.
      */
     messengerUsername: "floatopiawaves" as string | null,
     /** Full Facebook page URL. Not supplied yet. */
