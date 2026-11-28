@@ -21,6 +21,14 @@
  *   PAYMENT_FOLDER_ID    optional. Drive folder for payment proofs. Created on first upload if blank.
  *   TELEGRAM_BOT_TOKEN   optional. Only used when Config "telegramEnabled" is TRUE.
  *   TELEGRAM_CHAT_ID     optional. Only used when Config "telegramEnabled" is TRUE.
+ *   TELEGRAM_ALLOWED_USER_IDS  optional. Comma-separated Telegram user IDs allowed to tap
+ *                        Approve / Reject. Without it the buttons answer "Not authorized".
+ *   WEB_APP_URL          optional. This script's /exec URL, used by setupTelegramButtons().
+ *   TELEGRAM_WEBHOOK_SECRET  set automatically by setupTelegramButtons().
+ *
+ * Approve / Reject buttons need a bot of their own: a Telegram bot sends button taps to one
+ * webhook only, and the existing script owns the existing bot's webhook. Use a second bot
+ * in the same group chat and run setupTelegramButtons() once.
  *
  * Actions (POST, body is JSON sent as text/plain): getConfig, getAvailability,
  * submitBooking (supports dryRun), getSubmissionStatus. Every action needs the secret.
@@ -41,7 +49,9 @@ const WB = {
     'Name', 'Mobile', 'Email', 'Facebook', 'Guests',
     'Cottage Rate', 'Rentals', 'Rentals Total', 'Total', 'Deposit Due', 'Amount Sent', 'Balance',
     'Payment Method', 'Payment Reference', 'Payment Date', 'Proof File', 'Source', 'UTM', 'Staff Notes',
+    'Reviewed By', 'Reviewed At',
   ],
+  COL: { STATUS: 5, PAYMENT_STATUS: 6, STAFF_NOTES: 25, REVIEWED_BY: 26, REVIEWED_AT: 27 },
   ITEM_HEADERS: ['Reference', 'Booking Date', 'Rental ID', 'Rental Name', 'Qty', 'Unit Price', 'Amount'],
   BLOCKED_HEADERS: ['Date', 'Cottages Blocked', 'Reason'],
   LOG_HEADERS: ['Timestamp', 'Action', 'Submission ID', 'Reference', 'Result', 'Detail'],
@@ -66,6 +76,14 @@ function doPost(e) {
     body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
   } catch (err) {
     return json_({ success: false, error: 'Invalid request.' });
+  }
+  // Telegram button taps arrive here, identified by the secret in the webhook URL.
+  const tgSecret = PropertiesService.getScriptProperties().getProperty('TELEGRAM_WEBHOOK_SECRET');
+  const tgParam = e && e.parameter && e.parameter.tg;
+  if (tgSecret && typeof tgParam === 'string' && safeEqual_(tgParam, tgSecret)) {
+    try { if (body.callback_query) handleTelegramCallback_(body.callback_query); }
+    catch (err) { console.error('telegram callback: ' + (err && err.stack || err)); }
+    return ContentService.createTextOutput('ok');
   }
   const secret = PropertiesService.getScriptProperties().getProperty('WEBSITE_API_SECRET');
   if (!secret || typeof body.secret !== 'string' || !safeEqual_(body.secret, secret)) {
@@ -389,9 +407,92 @@ function notifyTelegram_(n, cfg) {
   ].join('\n');
   UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    payload: JSON.stringify({ chat_id: chat, text: text, parse_mode: 'HTML', disable_web_page_preview: true }),
+    payload: JSON.stringify({
+      chat_id: chat, text: text, parse_mode: 'HTML', disable_web_page_preview: true,
+      reply_markup: props.getProperty('TELEGRAM_WEBHOOK_SECRET') ? reviewKeyboard_(n.reference) : undefined,
+    }),
   });
 }
+
+function reviewKeyboard_(reference) {
+  return { inline_keyboard: [[
+    { text: '✅ Approve deposit', callback_data: 'WB|APPROVE|' + reference },
+    { text: '❌ Reject payment', callback_data: 'WB|REJECT|' + reference },
+  ]] };
+}
+
+// ---------------------------------------------------------------- telegram review buttons
+
+function handleTelegramCallback_(cq) {
+  const props = PropertiesService.getScriptProperties();
+  const allowed = String(props.getProperty('TELEGRAM_ALLOWED_USER_IDS') || '').split(',').map(function (v) { return v.trim(); }).filter(Boolean);
+  const userId = String(cq.from && cq.from.id || '');
+  const who = (cq.from && (cq.from.username ? '@' + cq.from.username : cq.from.first_name)) || userId;
+  const m = String(cq.data || '').match(/^WB\|(APPROVE|REJECT|CONFIRMREJECT|CANCEL)\|(FWW-[A-Z0-9-]+)$/);
+  if (!m) return tgAnswer_(cq.id, 'Unknown button.', true);
+  if (allowed.indexOf(userId) < 0) return tgAnswer_(cq.id, 'Not authorized.', true);
+  const action = m[1], reference = m[2];
+  const chatId = cq.message && cq.message.chat && cq.message.chat.id;
+  const messageId = cq.message && cq.message.message_id;
+
+  if (action === 'REJECT') {
+    // Ask once more, so a mis-tap can't free a paid date.
+    tgSetKeyboard_(chatId, messageId, { inline_keyboard: [[
+      { text: 'Yes, reject ' + reference, callback_data: 'WB|CONFIRMREJECT|' + reference },
+      { text: 'Cancel', callback_data: 'WB|CANCEL|' + reference },
+    ]] });
+    return tgAnswer_(cq.id, 'Tap "Yes, reject" to confirm.', false);
+  }
+  if (action === 'CANCEL') {
+    tgSetKeyboard_(chatId, messageId, reviewKeyboard_(reference));
+    return tgAnswer_(cq.id, 'Cancelled.', false);
+  }
+  const r = reviewBooking_(reference, action === 'APPROVE' ? 'Confirmed' : 'Rejected', who);
+  tgAnswer_(cq.id, r.message, !r.success);
+  if (r.success || r.alreadyReviewed) {
+    tgSetKeyboard_(chatId, messageId, { inline_keyboard: [] });
+    if (r.success) tgSend_(chatId, (action === 'APPROVE' ? '✅ ' : '❌ ') + r.message, messageId);
+  }
+}
+
+/** Sets Status and records the reviewer. Only moves a booking out of Pending Payment Verification. */
+function reviewBooking_(reference, newStatus, who) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'Busy, please tap again.' };
+  try {
+    const sheet = ss_().getSheetByName(WB.TABS.BOOKINGS);
+    const rows = sheetRows_(sheet, 2);
+    let idx = -1;
+    for (let i = 0; i < rows.length; i++) if (String(rows[i][0]) === reference) { idx = i; break; }
+    if (idx < 0) return { success: false, message: reference + ' not found.' };
+    const row = idx + 2;
+    const current = String(rows[idx][WB.COL.STATUS - 1]).trim();
+    if (current.toLowerCase() !== 'pending payment verification') {
+      const by = String(rows[idx][WB.COL.REVIEWED_BY - 1] || '');
+      return { success: false, alreadyReviewed: true, message: reference + ' is already ' + current + (by ? ' (by ' + by + ')' : '') + '.' };
+    }
+    sheet.getRange(row, WB.COL.STATUS).setValue(newStatus);
+    sheet.getRange(row, WB.COL.PAYMENT_STATUS).setValue(newStatus === 'Confirmed' ? 'Verified' : 'Rejected');
+    sheet.getRange(row, WB.COL.REVIEWED_BY).setValue(who);
+    sheet.getRange(row, WB.COL.REVIEWED_AT).setValue(new Date());
+    SpreadsheetApp.flush();
+    log_('review', String(rows[idx][1]), reference, newStatus.toLowerCase(), 'by ' + who);
+    return { success: true, message: reference + ' ' + (newStatus === 'Confirmed' ? 'approved' : 'rejected, date released') + ' by ' + who + '.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function tgApi_(method, payload) {
+  const token = PropertiesService.getScriptProperties().getProperty('TELEGRAM_BOT_TOKEN');
+  if (!token) return null;
+  return UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/' + method, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify(payload),
+  });
+}
+function tgAnswer_(id, text, alert) { tgApi_('answerCallbackQuery', { callback_query_id: id, text: String(text).slice(0, 190), show_alert: !!alert }); }
+function tgSetKeyboard_(chatId, messageId, markup) { if (chatId && messageId) tgApi_('editMessageReplyMarkup', { chat_id: chatId, message_id: messageId, reply_markup: markup }); }
+function tgSend_(chatId, text, replyTo) { if (chatId) tgApi_('sendMessage', { chat_id: chatId, text: text, reply_to_message_id: replyTo }); }
 
 function log_(action, submissionId, reference, result, detail) {
   try {
@@ -460,6 +561,8 @@ function setupWebsiteBookingSheet() {
   const bookings = ensure(WB.TABS.BOOKINGS, WB.BOOKING_HEADERS);
   bookings.getRange('D2:D').setNumberFormat('@');
   bookings.getRange('E2:E').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(WB.STATUSES, true).setAllowInvalid(true).build());
+  const hdr = bookings.getRange(1, 1, 1, WB.BOOKING_HEADERS.length);
+  if (!String(bookings.getRange(1, WB.COL.REVIEWED_BY).getValue())) hdr.setValues([WB.BOOKING_HEADERS]).setFontWeight('bold');
   ensure(WB.TABS.ITEMS, WB.ITEM_HEADERS);
   ensure(WB.TABS.BLOCKED, WB.BLOCKED_HEADERS);
   ensure(WB.TABS.LOG, WB.LOG_HEADERS);
@@ -473,4 +576,29 @@ function testWebsiteBackend() {
   if (!a.success) { console.log('Availability FAILED: ' + a.error); return; }
   const today = todayKey_(cfg.timezone);
   for (let i = 0; i < 14; i++) { const d = addDays_(today, i); console.log(d + ': ' + (a.taken[d] || 0) + ' of ' + a.cottages + ' taken'); }
+}
+
+/**
+ * Connects the website bot's button taps to this script. Run once from the editor after
+ * deploying, with WEB_APP_URL and TELEGRAM_BOT_TOKEN (the NEW bot) set in Script properties.
+ * Never run this with the existing bot's token: it would take the existing script's buttons away.
+ */
+function setupTelegramButtons() {
+  const props = PropertiesService.getScriptProperties();
+  const url = props.getProperty('WEB_APP_URL');
+  const token = props.getProperty('TELEGRAM_BOT_TOKEN');
+  if (!url || !token) throw new Error('Set WEB_APP_URL and TELEGRAM_BOT_TOKEN first.');
+  const info = JSON.parse(UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/getWebhookInfo', { muteHttpExceptions: true }).getContentText());
+  const existing = info && info.result && info.result.url;
+  if (existing && existing.indexOf(url) !== 0) {
+    throw new Error('This bot already sends taps to another script (' + existing.split('?')[0] + '). ' +
+      'It is probably the existing bot. Use a new bot for the website. Nothing was changed.');
+  }
+  let secret = props.getProperty('TELEGRAM_WEBHOOK_SECRET');
+  if (!secret) { secret = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); props.setProperty('TELEGRAM_WEBHOOK_SECRET', secret); }
+  const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/setWebhook', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ url: url + '?tg=' + secret, allowed_updates: ['callback_query'], drop_pending_updates: true }),
+  });
+  console.log(res.getContentText());
 }

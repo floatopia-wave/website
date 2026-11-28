@@ -52,6 +52,24 @@ Statuses that hold a cottage: blank, Pending, Pending Payment Verification, Conf
 Optional Telegram alerts: add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` script properties and set
 `telegramEnabled` to TRUE in Config. Off by default.
 
+### Approve / Reject buttons
+
+A Telegram bot sends button taps to one script only, and the existing script owns the existing bot. So the
+website uses its **own bot** in the same group chat:
+
+1. In Telegram, message **@BotFather** → `/newbot` → name it (e.g. "Floatopia Website Bookings"). Copy the token.
+2. Add the new bot to the staff group chat.
+3. In the website script's Script properties: set `TELEGRAM_BOT_TOKEN` to the **new** token (keep the same
+   `TELEGRAM_CHAT_ID`), add `TELEGRAM_ALLOWED_USER_IDS` (copy it from the existing script) and `WEB_APP_URL`
+   (the `/exec` URL).
+4. Paste the updated script, save, and **Deploy → Manage deployments → Edit → Version: New version → Deploy**
+   (keeps the same URL).
+5. Run `setupTelegramButtons` once. It refuses to run if the bot already belongs to another script.
+
+Taps: **✅ Approve deposit** sets Status = Confirmed, Payment Status = Verified, and fills Reviewed By / At.
+**❌ Reject payment** asks "Yes, reject?" first, then sets Rejected, which frees the date. Only people in
+`TELEGRAM_ALLOWED_USER_IDS` can tap; a booking that's already reviewed can't be changed from Telegram.
+
 ## Actions (POST, JSON body as `text/plain`, all need `secret`)
 
 | Site route | Action | Notes |
@@ -87,6 +105,6 @@ the existing script to also count the new sheet; (c) move all booking channels t
 
 ## Offline checks
 
-`npm run test:backend` runs the script against fake Sheets/Drive/Lock services (19 checks: secret, config,
+`npm run test:backend` runs the script against fake Sheets/Drive/Lock/Telegram services (27 checks, including Telegram buttons: secret, config,
 legacy merge, blocked dates, price tamper, inactive rental, dry run, save, duplicate, date full, validation,
 fail-closed).

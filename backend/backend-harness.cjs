@@ -1,7 +1,7 @@
 const fs=require('fs'), vm=require('vm');
 const src=fs.readFileSync(require('path').join(__dirname,'website-booking-backend.gs'),'utf8');
 function mkSheet(rows){return {rows, getLastRow(){return this.rows.length}, getLastColumn(){return Math.max(1,...this.rows.map(r=>r.length))},
- getRange(r,c,nr,nc){const sh=this;return {getValues(){const out=[];for(let i=0;i<nr;i++){const row=sh.rows[r-1+i]||[];out.push(Array.from({length:nc},(_,j)=>row[c-1+j]===undefined?'':row[c-1+j]))}return out},
+ getRange(r,c,nr=1,nc=1){const sh=this;return {setValue(v){(sh.rows[r-1]=sh.rows[r-1]||[])[c-1]=v},getValue(){return (sh.rows[r-1]||[])[c-1]},getValues(){const out=[];for(let i=0;i<nr;i++){const row=sh.rows[r-1+i]||[];out.push(Array.from({length:nc},(_,j)=>row[c-1+j]===undefined?'':row[c-1+j]))}return out},
   setValues(v){v.forEach((row,i)=>{sh.rows[r-1+i]=row})}}},
  appendRow(r){this.rows.push(r)}}}
 const today=new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
@@ -14,14 +14,15 @@ const tabs={
  'Bookings':mkSheet([['Reference']]),'Booking Items':mkSheet([['R']]),'Blocked Dates':mkSheet([['D'],[D3,'','typhoon']]),'Activity Log':mkSheet([['T']]),
 };
 const legacy={'Bookings':mkSheet([['h'],['h2'],[new Date(D1+'T00:00:00+08:00'),...Array(13).fill(''),'Confirmed'],[D1,...Array(13).fill(''),'cancelled'],[D2,...Array(13).fill(''),'']])};
-let files=[], telegram=0;
+let files=[], telegram=0, tg=[];
+const PROPS={WEBSITE_API_SECRET:'s3cret',PAYMENT_FOLDER_ID:'F'};
 const ctx={console,
  SpreadsheetApp:{getActiveSpreadsheet:()=>({getSheetByName:n=>tabs[n]}),openById:id=>{if(id!=='OLD')throw new Error('no access');return {getSheetByName:n=>legacy[n],getSpreadsheetTimeZone:()=>'Asia/Manila'}},flush(){}},
- PropertiesService:{getScriptProperties:()=>({getProperty:k=>({WEBSITE_API_SECRET:'s3cret',PAYMENT_FOLDER_ID:'F'})[k]||null,setProperty(){}})},
+ PropertiesService:{getScriptProperties:()=>({getProperty:k=>PROPS[k]||null,setProperty(k,v){PROPS[k]=v}})},
  LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},
  DriveApp:{getFolderById:()=>({createFile:b=>{files.push(b);return {getUrl:()=>'https://drive/x',setDescription(){}}}})},
  Utilities:{formatDate:(d,tz,f)=>new Date(d.getTime()+8*3600e3).toISOString().slice(0,10),base64Decode:s=>Buffer.from(s,'base64'),newBlob:(b,m,n)=>({b,m,n})},
- UrlFetchApp:{fetch(){telegram++}},
+ UrlFetchApp:{fetch(u,o){telegram++;tg.push({m:u.split('/').pop(),p:JSON.parse(o.payload)});return {getContentText:()=>'{}'}}},
  ContentService:{createTextOutput:t=>({t,setMimeType(){return JSON.parse(t)}}),MimeType:{JSON:1}},
 };
 vm.createContext(ctx); vm.runInContext(src,ctx);
@@ -48,6 +49,21 @@ r=post({action:'submitBooking',secret:'s3cret',booking:{...base,submissionId:'zz
 r=post({action:'submitBooking',secret:'s3cret',booking:{...base,submissionId:'zzzzzzzz-5',payment:{...base.payment,amount:1999}}}); ok(r.code==='invalid','under-deposit rejected');
 r=post({action:'submitBooking',secret:'s3cret',booking:{...base,submissionId:'zzzzzzzz-6',file:{...base.file,mimeType:'text/html'}}}); ok(r.code==='invalid','html proof rejected');
 r=post({action:'submitBooking',secret:'s3cret',booking:{...base,submissionId:'zzzzzzzz-7',facebook:'facebook.com/juan',date:add(10)}}); ok(r.success,'fb link without https accepted (matches site)');
+// ---- telegram buttons
+Object.assign(PROPS,{TELEGRAM_BOT_TOKEN:'T',TELEGRAM_CHAT_ID:'C',TELEGRAM_WEBHOOK_SECRET:'whsec',TELEGRAM_ALLOWED_USER_IDS:'111'});
+tabs.Config.rows[12][1]='TRUE'; tg=[];
+r=post({action:'submitBooking',secret:'s3cret',booking:{...base,submissionId:'tgtest-0001',date:add(20)}});
+const alert=tg.find(x=>x.m==='sendMessage'); ok(r.success&&alert&&alert.p.reply_markup.inline_keyboard[0][0].callback_data==='WB|APPROVE|'+r.reference,'alert has approve button');
+const ref=r.reference, rowOf=()=>tabs.Bookings.rows.find(x=>x[0]===ref);
+const tap=(data,uid=111,secret='whsec')=>ctx.doPost({parameter:{tg:secret},postData:{contents:JSON.stringify({callback_query:{id:'q',from:{id:uid,username:'staff'},data,message:{chat:{id:1},message_id:9}}})}});
+tg=[]; tap('WB|APPROVE|'+ref,222); ok(rowOf()[4]==='Pending Payment Verification'&&tg[0].p.text==='Not authorized.','unauthorized tap ignored');
+tg=[]; tap('WB|APPROVE|'+ref,111,'wrong'); ok(rowOf()[4]==='Pending Payment Verification','wrong webhook secret ignored');
+tap('WB|APPROVE|'+ref); ok(rowOf()[4]==='Confirmed'&&rowOf()[5]==='Verified'&&rowOf()[25]==='@staff','approve sets Confirmed + reviewer');
+tg=[]; tap('WB|REJECT|'+ref); tap('WB|CONFIRMREJECT|'+ref); ok(rowOf()[4]==='Confirmed'&&tg.some(x=>/already Confirmed/.test(x.p.text||'')),'second review refused');
+r=post({action:'submitBooking',secret:'s3cret',booking:{...base,submissionId:'tgtest-0002',date:add(21)}}); const ref2=r.reference;
+tap('WB|REJECT|'+ref2); ok(tabs.Bookings.rows.find(x=>x[0]===ref2)[4]==='Pending Payment Verification','reject asks to confirm first');
+tap('WB|CONFIRMREJECT|'+ref2); ok(tabs.Bookings.rows.find(x=>x[0]===ref2)[4]==='Rejected','confirm reject sets Rejected');
+ok(!(post({action:'getAvailability',secret:'s3cret'}).taken[add(21)]),'rejected date is free again');
 tabs.Config.rows[11][1]='MISSING';
 r=post({action:'getAvailability',secret:'s3cret'}); ok(r.success===false,'legacy unreadable -> availability fails closed');
 console.log(JSON.stringify(tabs.Bookings.rows[1]));
