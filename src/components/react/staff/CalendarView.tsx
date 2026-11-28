@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { isBlocking, type CalendarResponse, type StaffBooking, type StaffUser } from "@/lib/staff-types";
+import { expected, type CalendarResponse, type StaffBooking, type StaffUser } from "@/lib/staff-types";
 import { api, fmtDate, manilaToday, monthLabel } from "./lib";
 import { Alert, Button, Card, Field, inputCls, Loading, Spinner } from "./ui";
 import { BookingRow } from "./Overview";
@@ -30,7 +30,7 @@ export default function CalendarView({ user, bookings, onOpen }: { user: StaffUs
 
   const move = (n: number) => setYm(({ y, m }) => { const d = new Date(Date.UTC(y, m + n, 1)); return { y: d.getUTCFullYear(), m: d.getUTCMonth() }; });
   const taken = (d: string) => cal ? (cal.website[d] ?? 0) + (cal.blocked[d] ?? 0) + (cal.legacy[d] ?? 0) : 0;
-  const dayBookings = bookings.filter((b) => b.date === day).sort((a, b) => Number(isBlocking(b.status)) - Number(isBlocking(a.status)));
+  const dayBookings = bookings.filter((b) => b.date === day).sort((a, b) => Number(expected(b)) - Number(expected(a)));
 
   if (!cal) return loading ? <Loading label="Loading calendar…" /> : error ? <Alert>{error}</Alert> : null;
   const n = cal.cottages;
@@ -83,7 +83,7 @@ export default function CalendarView({ user, bookings, onOpen }: { user: StaffUs
             </ul>
           </Card>
           <Card className="overflow-hidden">
-            <div className="border-b border-sand-200 px-4 py-3 font-bold">Website bookings this day</div>
+            <div className="border-b border-sand-200 px-4 py-3 font-bold">Bookings this day</div>
             {dayBookings.length ? <div className="divide-y divide-sand-200">{dayBookings.map((b) => <BookingRow key={b.reference} b={b} onOpen={onOpen} showDate={false} />)}</div>
               : <p className="px-4 py-4 text-sm text-muted">None.</p>}
           </Card>

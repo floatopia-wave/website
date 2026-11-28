@@ -88,6 +88,12 @@ How it stays safe:
   (`expectedStatus`), so the dashboard and the Telegram buttons can't overwrite each other. Re-activating a
   Cancelled/Rejected booking re-checks availability. Every change is written to the Activity Log with the name.
 
+Existing-calendar bookings: `staffListBookings` also returns today-onward rows from the existing
+**Floatopia Waves Calendar** Bookings tab (read-only, `origin: "calendar"`, labelled "Existing calendar"), so
+staff see Messenger and walk-in groups next to website bookings in Overview, Bookings, Calendar and the
+manifest. They are never copied into this sheet: availability already counts them, so a copy would double-count
+the date and go stale. Edit them in the calendar sheet as before.
+
 Adding staff: in the bookings sheet, **Floatopia Staff → Add staff member or reset password…**. It asks for the
 email, a display name and whether they are an Owner, then shows a temporary password once. Send it privately;
 they must choose their own password at first sign-in. **Remove staff access…** turns a login off.
@@ -131,6 +137,6 @@ the existing script to also count the new sheet; (c) move all booking channels t
 
 ## Offline checks
 
-`npm run test:backend` runs the script against fake Sheets/Drive/Lock/Telegram services (60 checks, including Telegram buttons, extra-guest pricing and the staff dashboard actions: secret, config,
+`npm run test:backend` runs the script against fake Sheets/Drive/Lock/Telegram services (62 checks, including Telegram buttons, extra-guest pricing and the staff dashboard actions: secret, config,
 legacy merge, blocked dates, price tamper, inactive rental, dry run, save, duplicate, date full, validation,
 fail-closed).

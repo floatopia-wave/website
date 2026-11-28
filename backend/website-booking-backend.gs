@@ -773,11 +773,62 @@ function staffListBookings_(user) {
   });
   const bookings = sheetRows_(ss.getSheetByName(WB.TABS.BOOKINGS), 2)
     .filter(function (r) { return String(r[0]).trim(); })
-    .map(function (r) { const b = bookingFromRow_(r, cfg.timezone); b.items = items[b.reference] || []; return b; });
+    .map(function (r) { const b = bookingFromRow_(r, cfg.timezone); b.origin = 'website'; b.items = items[b.reference] || []; return b; });
+  const legacy = legacyBookings_(cfg);
   return {
-    success: true, user: user, bookings: bookings, statuses: WB.STATUSES, paymentStatuses: WB.PAYMENT_STATUSES,
+    success: true, user: user, bookings: bookings.concat(legacy.bookings), legacyError: legacy.error, legacySkipped: legacy.skipped,
+    statuses: WB.STATUSES, paymentStatuses: WB.PAYMENT_STATUSES,
     settings: { cottages: cfg.cottages, startTime: cfg.startTime, endTime: cfg.endTime, timezone: cfg.timezone, today: todayKey_(cfg.timezone) },
   };
+}
+
+/**
+ * Today-onward bookings from the existing "Floatopia Waves Calendar" (Bookings tab), READ ONLY, so staff see
+ * every group in one place. They are never copied into this sheet: availability already counts them through
+ * takenParts_, and a copy would count them twice and go stale. Columns: A date, B name, C contact,
+ * D transaction ref, K booking rate, L downpayment, M balance, N payment method, O status, R booking ID.
+ */
+function legacyBookings_(cfg) {
+  const out = { bookings: [], error: '', skipped: 0 };
+  if (!cfg.legacyCalendarSheetId) return out;
+  try {
+    const legacy = SpreadsheetApp.openById(cfg.legacyCalendarSheetId);
+    const sheet = legacy.getSheetByName(WB.LEGACY_TAB);
+    if (!sheet) throw new Error('no Bookings tab');
+    const last = sheet.getLastRow();
+    if (last < WB.LEGACY_FIRST_ROW) return out;
+    const ltz = legacy.getSpreadsheetTimeZone() || cfg.timezone;
+    const today = todayKey_(cfg.timezone);
+    const num = function (v) { const s = String(v == null ? '' : v).replace(/[₱,\s]/g, ''); const n = Number(s); return s === '' || !isFinite(n) ? null : n; };
+    const rows = sheet.getRange(WB.LEGACY_FIRST_ROW, 1, last - WB.LEGACY_FIRST_ROW + 1, 18).getValues();
+    rows.forEach(function (r, i) {
+      const name = String(r[1] || '').trim();
+      if (!r[0] && !name) return;
+      if (String(r[0]).trim().toLowerCase() === 'date') return; // header row
+      const date = dateKey_(r[0], ltz);
+      if (!date) { if (name) out.skipped++; return; }
+      if (date < today) return;
+      const rate = num(r[10]), paid = num(r[11]);
+      let balance = num(r[12]);
+      if (balance === null && rate !== null) balance = Math.max(0, rate - (paid || 0));
+      let mobile = String(r[2] || '').trim();
+      if (/^9\d{9}$/.test(mobile)) mobile = '0' + mobile;
+      const row = WB.LEGACY_FIRST_ROW + i;
+      out.bookings.push({
+        origin: 'calendar', reference: String(r[17] || '').trim() || ('CAL-ROW-' + row), legacyRow: row,
+        createdAt: '', date: date, status: String(r[14] || '').trim(), paymentStatus: '',
+        name: name, mobile: mobile, email: '', facebook: '', guests: null,
+        cottageRate: rate, rentals: '', rentalsTotal: null, total: rate, depositDue: null, amountSent: paid, balance: balance,
+        paymentMethod: String(r[13] || '').trim(), paymentReference: String(r[3] || '').trim(), paymentDate: '',
+        hasProof: false, source: 'Existing calendar', staffNotes: '', reviewedBy: '', reviewedAt: '',
+        extraGuests: null, extraGuestsTotal: null, items: [],
+      });
+    });
+  } catch (err) {
+    console.error('legacy bookings: ' + err);
+    out.error = 'Bookings from the existing calendar could not be loaded.';
+  }
+  return out;
 }
 
 function staffCalendar_() {

@@ -92,6 +92,8 @@ let C=sp({action:'staffChangePassword',...S,currentPassword:'Temp-Pass-1234',new
 ok(sp({action:'staffListBookings',...S}).code==='unauthorized','old session ends after password change');
 S.staffSession=C.session;
 let B=sp({action:'staffListBookings',...S}); ok(B.success&&B.bookings.length>=5&&B.bookings[0].items.length===1&&B.user.email==='ana@x.com','staff list bookings with items');
+const lb=B.bookings.filter(b=>b.origin==='calendar'); ok(lb.length===3&&lb.some(b=>b.status==='cancelled')&&lb.every(b=>b.legacyRow&&b.source==='Existing calendar')&&B.bookings.filter(b=>b.origin==='website').length>=5,'existing calendar bookings listed read-only, today onward, cancelled kept with status');
+ok(tabs.Bookings.rows.every(r=>!String(r[0]).startsWith('CAL-')),'nothing copied into the website sheet');
 ok(!JSON.stringify(B).includes('Password')&&!('hash' in B.user),'no password data in responses');
 ok(sp({action:'staffListBookings',staffEmail:'ana@x.com',staffSession:'forged'}).code==='unauthorized','forged session refused');
 const pend=B.bookings.find(b=>b.status==='Pending Payment Verification');
