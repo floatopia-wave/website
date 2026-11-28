@@ -49,14 +49,14 @@ export const media = {
   "home.hero": {
     kind: "video",
     src: null, // e.g. "/assets/videos/hero.mp4" (muted, 10–20 s loop, under 8 MB)
-    poster: img("/assets/hero/cottage-aerial-guests", "Drone view of the Floatopia Waves floating cottage, with a big group in life jackets waving from both decks and the slide", "Wide aerial of the cottage on the water", "16/9", false, "50% 45%"),
+    poster: img("/assets/jetski/jetski-riders", "Two riders in life vests speeding across clear turquoise water on a jetski, trailing white spray", "Wide aerial of the cottage on the water", "16/9", false, "45% 62%"),
     alt: "Floatopia Waves floating cottage on the water",
     brief: "10–20 second cinematic loop: cottage, water, guests having fun",
     aspect: "16/9",
     temporary: false,
   } satisfies VideoSlot,
   "home.intro": img("/assets/gallery/group-deck-sea", "Smiling guests gathered on the cottage deck with turquoise sea and Samal Island behind them", "Guests relaxing on the cottage deck", "4/5", false, "50% 60%"),
-  "home.cta": img("/assets/gallery/group-boat-boards", "Guests in life jackets on paddle boards in clear shallow water beside a boat, with a palm-lined island behind", "Golden-hour wide shot of the cottage", "21/9", false, "60% 55%"),
+  "home.cta": img("/assets/jetski/jetski-turn", "A jetski carving a wide circle of white spray on dark blue water", "Golden-hour wide shot of the cottage", "21/9", false, "60% 50%"),
 
   // Experiences
   "exp.cottage": img("/assets/gallery/group-under-roof", "A big group on the open deck under the cottage roof, sea on both sides", "The cottage at its best angle", "4/5", false, "45% 60%"),
