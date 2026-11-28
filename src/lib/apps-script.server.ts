@@ -17,7 +17,7 @@ const configured = () => Boolean(APPS_SCRIPT_URL && APPS_SCRIPT_SECRET);
 
 const TIMEOUT_MS = 25_000;
 
-async function call<T>(action: string, extra: Record<string, unknown> = {}, timeoutMs = TIMEOUT_MS): Promise<{ ok: true; json: T } | { ok: false; status: number; error: string; timedOut?: boolean }> {
+export async function call<T>(action: string, extra: Record<string, unknown> = {}, timeoutMs = TIMEOUT_MS): Promise<{ ok: true; json: T } | { ok: false; status: number; error: string; timedOut?: boolean }> {
   if (!configured()) return { ok: false, status: 503, error: "Booking backend is not configured." };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);

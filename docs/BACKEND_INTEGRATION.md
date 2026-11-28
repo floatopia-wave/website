@@ -70,6 +70,32 @@ Taps: **✅ Approve deposit** sets Status = Confirmed, Payment Status = Verified
 **❌ Reject payment** asks "Yes, reject?" first, then sets Rejected, which frees the date. Only people in
 `TELEGRAM_ALLOWED_USER_IDS` can tap; a booking that's already reviewed can't be changed from Telegram.
 
+## Staff dashboard (/staff)
+
+Staff manage website bookings at **www.floatopia-wave.online/staff**: approve or reject deposits, change status
+and payment status, add notes, view the payment proof, see the calendar (website + existing calendar + blocked
+dates) and print the daily dock manifest. Owners can also block/unblock dates and read the Activity Log.
+
+How it stays safe:
+
+- Sign-in is email + password. Passwords are stored only as salted PBKDF2-SHA256 hashes in the **Staff** tab.
+  5 wrong tries lock that email for 15 minutes.
+- The site's server checks the password with the script (`staffLogin`) and sets a signed, HttpOnly,
+  SameSite=Strict cookie for 12 hours (`STAFF_SESSION_SECRET`). The browser never sees `APPS_SCRIPT_SECRET`.
+- Every staff request is re-checked by the script against the Staff tab, including a session version that changes
+  with the password. Setting Active to FALSE, removing the person, or resetting their password signs them out at once.
+- Status changes run inside `LockService` and only apply if the booking's status is still what the staff member saw
+  (`expectedStatus`), so the dashboard and the Telegram buttons can't overwrite each other. Re-activating a
+  Cancelled/Rejected booking re-checks availability. Every change is written to the Activity Log with the name.
+
+Adding staff: in the bookings sheet, **Floatopia Staff → Add staff member or reset password…**. It asks for the
+email, a display name and whether they are an Owner, then shows a temporary password once. Send it privately;
+they must choose their own password at first sign-in. **Remove staff access…** turns a login off.
+
+Staff actions (all need `secret`, `staffEmail` and `staffSession`, except `staffLogin`): `staffLogin`,
+`staffChangePassword`, `staffListBookings`, `staffUpdateBooking`, `staffCalendar`, `staffGetProof`,
+`staffBlockDate` (owner), `staffUnblockDate` (owner), `staffActivityLog` (owner).
+
 ## Actions (POST, JSON body as `text/plain`, all need `secret`)
 
 | Site route | Action | Notes |
@@ -105,6 +131,6 @@ the existing script to also count the new sheet; (c) move all booking channels t
 
 ## Offline checks
 
-`npm run test:backend` runs the script against fake Sheets/Drive/Lock/Telegram services (30 checks, including Telegram buttons and extra-guest pricing: secret, config,
+`npm run test:backend` runs the script against fake Sheets/Drive/Lock/Telegram services (60 checks, including Telegram buttons, extra-guest pricing and the staff dashboard actions: secret, config,
 legacy merge, blocked dates, price tamper, inactive rental, dry run, save, duplicate, date full, validation,
 fail-closed).

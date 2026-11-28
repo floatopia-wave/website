@@ -32,6 +32,16 @@
  *
  * Actions (POST, body is JSON sent as text/plain): getConfig, getAvailability,
  * submitBooking (supports dryRun), getSubmissionStatus. Every action needs the secret.
+ *
+ * Staff dashboard (www.floatopia-wave.online/staff): staff sign in with email + password.
+ * Passwords live only as salted PBKDF2-SHA256 hashes in the "Staff" tab. Add people or reset a
+ * password from the sheet menu "Floatopia Staff" (gives a temporary password that must be changed
+ * at first sign-in). 5 wrong passwords lock that email for 15 minutes.
+ * staffLogin checks the password and returns a session version; every other staff* action needs
+ * staffEmail + staffSession, and this script re-checks the Staff tab on EVERY call, so setting
+ * Active to FALSE or resetting the password signs that person out immediately.
+ *   staffLogin, staffChangePassword, staffListBookings, staffUpdateBooking, staffCalendar,
+ *   staffGetProof, staffBlockDate (owner), staffUnblockDate (owner), staffActivityLog (owner).
  */
 
 const WB = {
@@ -43,6 +53,7 @@ const WB = {
     ITEMS: 'Booking Items',
     BLOCKED: 'Blocked Dates',
     LOG: 'Activity Log',
+    STAFF: 'Staff',
   },
   BOOKING_HEADERS: [
     'Reference', 'Submission ID', 'Created At', 'Booking Date', 'Status', 'Payment Status',
@@ -55,6 +66,11 @@ const WB = {
   ITEM_HEADERS: ['Reference', 'Booking Date', 'Rental ID', 'Rental Name', 'Qty', 'Unit Price', 'Amount'],
   BLOCKED_HEADERS: ['Date', 'Cottages Blocked', 'Reason'],
   LOG_HEADERS: ['Timestamp', 'Action', 'Submission ID', 'Reference', 'Result', 'Detail'],
+  STAFF_HEADERS: ['Email', 'Name', 'Role', 'Active', 'Password Hash', 'Password Salt', 'Must Change Password', 'Password Set At', 'Last Sign-in'],
+  PBKDF2_ROUNDS: 2000,
+  LOGIN_MAX_FAILS: 5,
+  LOGIN_LOCK_SECONDS: 900,
+  PAYMENT_STATUSES: ['Pending Verification', 'Verified', 'Fully Paid', 'Rejected', 'Refunded'],
   STATUSES: ['Pending Payment Verification', 'Confirmed', 'Upcoming', 'Checked In', 'Completed', 'Cancelled', 'Rejected'],
   // Same blocking rules as the existing script.
   BLOCKING: ['', 'pending', 'pending payment verification', 'confirmed', 'upcoming', 'checked in'],
@@ -95,6 +111,16 @@ function doPost(e) {
       case 'getAvailability': return json_(getAvailability_());
       case 'submitBooking': return json_(submitBooking_(body.booking || {}, body.dryRun === true));
       case 'getSubmissionStatus': return json_(getSubmissionStatus_(String(body.submissionId || '')));
+      case 'staffLogin': return json_(staffLogin_(body));
+      case 'staffChangePassword':
+      case 'staffListBookings':
+      case 'staffUpdateBooking':
+      case 'staffCalendar':
+      case 'staffGetProof':
+      case 'staffBlockDate':
+      case 'staffUnblockDate':
+      case 'staffActivityLog':
+        return json_(staffAction_(body));
       default: return json_({ success: false, error: 'Unknown action.' });
     }
   } catch (err) {
@@ -171,37 +197,52 @@ function publicConfig_(c) {
 
 /** date (yyyy-MM-dd) → cottages taken. Throws if the legacy calendar is enabled but unreadable. */
 function takenMap_(cfg) {
+  const parts = takenParts_(cfg);
+  if (parts.legacyError) throw new Error(parts.legacyError);
+  const taken = {};
+  [parts.website, parts.blocked, parts.legacy].forEach(function (m) {
+    Object.keys(m).forEach(function (k) { taken[k] = (taken[k] || 0) + m[k]; });
+  });
+  return taken;
+}
+
+/** The three sources of taken cottages, kept apart so the staff calendar can show where each comes from. */
+function takenParts_(cfg) {
   const ss = ss_();
   const tz = cfg.timezone;
-  const taken = {};
-  const add = function (key, n) { if (key) taken[key] = (taken[key] || 0) + n; };
+  const out = { website: {}, blocked: {}, legacy: {}, legacyError: '' };
+  const add = function (m, key, n) { if (key) m[key] = (m[key] || 0) + n; };
 
   // 1. Website bookings.
   sheetRows_(ss.getSheetByName(WB.TABS.BOOKINGS), 2).forEach(function (r) {
     if (!String(r[0]).trim()) return;
-    if (isBlocking_(r[4])) add(dateKey_(r[3], tz), 1);
+    if (isBlocking_(r[4])) add(out.website, dateKey_(r[3], tz), 1);
   });
   // 2. Manually blocked dates. Blank count means the whole day.
   sheetRows_(ss.getSheetByName(WB.TABS.BLOCKED), 2).forEach(function (r) {
     const n = String(r[1]).trim() === '' ? cfg.cottages : Math.max(0, Math.floor(Number(r[1]) || 0));
-    add(dateKey_(r[0], tz), n);
+    add(out.blocked, dateKey_(r[0], tz), n);
   });
   // 3. Existing calendar, read-only.
   if (cfg.legacyCheckEnabled) {
-    if (!cfg.legacyCalendarSheetId) throw new Error('legacyCalendarSheetId is not set in Config.');
-    const legacy = SpreadsheetApp.openById(cfg.legacyCalendarSheetId);
-    const sheet = legacy.getSheetByName(WB.LEGACY_TAB);
-    if (!sheet) throw new Error('Existing calendar has no "' + WB.LEGACY_TAB + '" tab.');
-    const last = sheet.getLastRow();
-    if (last >= WB.LEGACY_FIRST_ROW) {
-      const ltz = legacy.getSpreadsheetTimeZone() || tz;
-      sheet.getRange(WB.LEGACY_FIRST_ROW, 1, last - WB.LEGACY_FIRST_ROW + 1, 15).getValues().forEach(function (r) {
-        if (!r[0]) return;
-        if (isBlocking_(r[14])) add(dateKey_(r[0], ltz), 1);
-      });
+    try {
+      if (!cfg.legacyCalendarSheetId) throw new Error('legacyCalendarSheetId is not set in Config.');
+      const legacy = SpreadsheetApp.openById(cfg.legacyCalendarSheetId);
+      const sheet = legacy.getSheetByName(WB.LEGACY_TAB);
+      if (!sheet) throw new Error('Existing calendar has no "' + WB.LEGACY_TAB + '" tab.');
+      const last = sheet.getLastRow();
+      if (last >= WB.LEGACY_FIRST_ROW) {
+        const ltz = legacy.getSpreadsheetTimeZone() || tz;
+        sheet.getRange(WB.LEGACY_FIRST_ROW, 1, last - WB.LEGACY_FIRST_ROW + 1, 15).getValues().forEach(function (r) {
+          if (!r[0]) return;
+          if (isBlocking_(r[14])) add(out.legacy, dateKey_(r[0], ltz), 1);
+        });
+      }
+    } catch (err) {
+      out.legacyError = String(err && err.message || err);
     }
   }
-  return taken;
+  return out;
 }
 
 function getAvailability_() {
@@ -462,32 +503,374 @@ function handleTelegramCallback_(cq) {
   }
 }
 
-/** Sets Status and records the reviewer. Only moves a booking out of Pending Payment Verification. */
+/** Telegram Approve / Reject. Only moves a booking out of Pending Payment Verification. */
 function reviewBooking_(reference, newStatus, who) {
+  const r = changeBooking_(reference, { expectedStatus: 'Pending Payment Verification', status: newStatus }, who, 'review');
+  if (r.success) {
+    return { success: true, message: reference + ' ' + (newStatus === 'Confirmed' ? 'approved' : 'rejected, date released') + ' by ' + who + '.' };
+  }
+  if (r.code === 'conflict') {
+    const by = r.booking && r.booking.reviewedBy;
+    return { success: false, alreadyReviewed: true, message: reference + ' is already ' + (r.booking && r.booking.status) + (by ? ' (by ' + by + ')' : '') + '.' };
+  }
+  if (r.code === 'busy') return { success: false, message: 'Busy, please tap again.' };
+  return { success: false, message: r.error };
+}
+
+/**
+ * The one place a booking's status, payment status or notes change (Telegram buttons and the staff
+ * dashboard both use it). Runs inside the script lock and only applies if the booking's status is still
+ * `expectedStatus`, so two people acting at once can't overwrite each other. Moving a Cancelled or
+ * Rejected booking back to a status that holds a cottage re-checks availability first.
+ * ch: { expectedStatus, status?, paymentStatus?, notes? }
+ */
+function changeBooking_(reference, ch, who, logAction) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) return { success: false, message: 'Busy, please tap again.' };
+  if (!lock.tryLock(20000)) return fail_('The booking system is busy. Please try again.', 'busy');
   try {
     const sheet = ss_().getSheetByName(WB.TABS.BOOKINGS);
     const rows = sheetRows_(sheet, 2);
     let idx = -1;
     for (let i = 0; i < rows.length; i++) if (String(rows[i][0]) === reference) { idx = i; break; }
-    if (idx < 0) return { success: false, message: reference + ' not found.' };
+    if (idx < 0) return fail_(reference + ' not found.', 'not_found');
     const row = idx + 2;
+    const cfg = readConfig_();
     const current = String(rows[idx][WB.COL.STATUS - 1]).trim();
-    if (current.toLowerCase() !== 'pending payment verification') {
-      const by = String(rows[idx][WB.COL.REVIEWED_BY - 1] || '');
-      return { success: false, alreadyReviewed: true, message: reference + ' is already ' + current + (by ? ' (by ' + by + ')' : '') + '.' };
+    if (current.toLowerCase() !== String(ch.expectedStatus == null ? '' : ch.expectedStatus).trim().toLowerCase()) {
+      const r = fail_('Someone else already changed this booking to ' + (current || 'no status') + '. Refresh to see the latest.', 'conflict');
+      r.booking = bookingFromRow_(rows[idx], cfg.timezone);
+      return r;
     }
-    sheet.getRange(row, WB.COL.STATUS).setValue(newStatus);
-    sheet.getRange(row, WB.COL.PAYMENT_STATUS).setValue(newStatus === 'Confirmed' ? 'Verified' : 'Rejected');
+
+    const changes = [];
+    let status = current, payment = String(rows[idx][WB.COL.PAYMENT_STATUS - 1]).trim();
+    if (ch.status != null && String(ch.status).trim() !== current) {
+      const next = WB.STATUSES.filter(function (x) { return x.toLowerCase() === String(ch.status).trim().toLowerCase(); })[0];
+      if (!next) return fail_('Unknown status.', 'invalid');
+      if (isBlocking_(next) && !isBlocking_(current)) {
+        // Re-activating a booking takes a cottage again: make sure one is free.
+        const date = dateKey_(rows[idx][3], cfg.timezone);
+        let taken;
+        try { taken = takenMap_(cfg); } catch (err) { return fail_('Could not check availability, nothing was changed. Please try again.', 'busy'); }
+        if ((taken[date] || 0) >= cfg.cottages) return fail_(date + ' is already fully booked, so this booking cannot be re-activated.', 'date_full');
+      }
+      status = next;
+      changes.push('status ' + (current || '(blank)') + ' → ' + next);
+      // Same payment status the Telegram buttons set, unless staff picked one.
+      if (ch.paymentStatus == null && current.toLowerCase() === 'pending payment verification') {
+        if (next === 'Confirmed') payment = 'Verified';
+        if (next === 'Rejected') payment = 'Rejected';
+      }
+    }
+    if (ch.paymentStatus != null && String(ch.paymentStatus).trim() !== payment) {
+      const p = WB.PAYMENT_STATUSES.filter(function (x) { return x.toLowerCase() === String(ch.paymentStatus).trim().toLowerCase(); })[0];
+      if (!p) return fail_('Unknown payment status.', 'invalid');
+      payment = p;
+    }
+    if (payment !== String(rows[idx][WB.COL.PAYMENT_STATUS - 1]).trim()) changes.push('payment → ' + payment);
+    const oldNotes = String(rows[idx][WB.COL.STAFF_NOTES - 1] || '');
+    let notes = oldNotes;
+    if (ch.notes != null) {
+      notes = cleanNotes_(ch.notes);
+      if (notes !== oldNotes) changes.push('notes updated');
+    }
+    if (!changes.length) return { success: true, unchanged: true, booking: bookingFromRow_(rows[idx], cfg.timezone) };
+
+    const now = new Date();
+    if (status !== current) sheet.getRange(row, WB.COL.STATUS).setValue(status);
+    if (payment !== String(rows[idx][WB.COL.PAYMENT_STATUS - 1]).trim()) sheet.getRange(row, WB.COL.PAYMENT_STATUS).setValue(payment);
+    if (notes !== oldNotes) sheet.getRange(row, WB.COL.STAFF_NOTES).setValue(notes);
     sheet.getRange(row, WB.COL.REVIEWED_BY).setValue(who);
-    sheet.getRange(row, WB.COL.REVIEWED_AT).setValue(new Date());
+    sheet.getRange(row, WB.COL.REVIEWED_AT).setValue(now);
     SpreadsheetApp.flush();
-    log_('review', String(rows[idx][1]), reference, newStatus.toLowerCase(), 'by ' + who);
-    return { success: true, message: reference + ' ' + (newStatus === 'Confirmed' ? 'approved' : 'rejected, date released') + ' by ' + who + '.' };
+    log_(logAction, String(rows[idx][1]), reference, status.toLowerCase(), changes.join('; ') + ' · by ' + who);
+
+    const updated = rows[idx].slice();
+    updated[WB.COL.STATUS - 1] = status;
+    updated[WB.COL.PAYMENT_STATUS - 1] = payment;
+    updated[WB.COL.STAFF_NOTES - 1] = notes;
+    updated[WB.COL.REVIEWED_BY - 1] = who;
+    updated[WB.COL.REVIEWED_AT - 1] = now;
+    return { success: true, booking: bookingFromRow_(updated, cfg.timezone) };
   } finally {
     lock.releaseLock();
   }
+}
+
+// ---------------------------------------------------------------- staff dashboard
+
+/** Every staff* action after sign-in: secret already checked by doPost; here the session is checked against the Staff tab. */
+function staffAction_(body) {
+  const user = staffUser_(body.staffEmail);
+  if (!user || typeof body.staffSession !== 'string' || !user.sessionVersion || !safeEqual_(body.staffSession, user.sessionVersion)) {
+    return fail_('Your session has ended. Please sign in again.', 'unauthorized');
+  }
+  const pub = publicStaff_(user);
+  if (body.action === 'staffChangePassword') return staffChangePassword_(user, body);
+  if (user.mustChange) return fail_('Please set a new password first.', 'must_change');
+  const owner = user.role === 'Owner';
+  const ownerOnly = function () { return fail_('Owner access required.', 'forbidden'); };
+  const who = user.name || user.email;
+  switch (body.action) {
+    case 'staffListBookings': return staffListBookings_(pub);
+    case 'staffUpdateBooking': {
+      const reference = String(body.reference || '');
+      if (!/^FWW-[A-Z0-9-]{4,30}$/.test(reference)) return fail_('Invalid reference.', 'invalid');
+      return changeBooking_(reference, {
+        expectedStatus: body.expectedStatus == null ? '' : String(body.expectedStatus),
+        status: body.status == null ? null : String(body.status),
+        paymentStatus: body.paymentStatus == null ? null : String(body.paymentStatus),
+        notes: body.notes == null ? null : String(body.notes),
+      }, who, 'staffUpdate');
+    }
+    case 'staffCalendar': return staffCalendar_();
+    case 'staffGetProof': return staffGetProof_(String(body.reference || ''), who);
+    case 'staffBlockDate': return owner ? staffBlockDate_(body, who) : ownerOnly();
+    case 'staffUnblockDate': return owner ? staffUnblockDate_(body, who) : ownerOnly();
+    case 'staffActivityLog': return owner ? staffActivityLog_(Number(body.limit) || 200) : ownerOnly();
+  }
+  return fail_('Unknown action.', 'invalid');
+}
+
+function publicStaff_(u) { return { email: u.email, name: u.name, role: u.role, mustChange: u.mustChange }; }
+
+/** Active row in the Staff tab for this email, or null. Blank Active counts as active; FALSE does not. */
+function staffUser_(email) {
+  const e = normEmail_(email);
+  if (!e) return null;
+  const rows = sheetRows_(ss_().getSheetByName(WB.TABS.STAFF), 2);
+  for (let i = 0; i < rows.length; i++) {
+    if (normEmail_(rows[i][0]) !== e) continue;
+    const active = String(rows[i][3]).trim().toUpperCase();
+    if (active === 'FALSE' || active === 'NO') return null;
+    const hash = String(rows[i][4] || ''), salt = String(rows[i][5] || '');
+    return {
+      row: i + 2, email: e, name: String(rows[i][1] || '').trim(),
+      role: String(rows[i][2]).trim().toLowerCase() === 'owner' ? 'Owner' : 'Staff',
+      hash: hash, salt: salt,
+      mustChange: String(rows[i][6]).trim().toUpperCase() === 'TRUE',
+      // Changes whenever the password changes, which ends every older session.
+      sessionVersion: hash && salt ? hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'session|' + salt + '|' + hash)).slice(0, 32) : '',
+    };
+  }
+  return null;
+}
+
+function normEmail_(v) {
+  const e = String(v == null ? '' : v).trim().toLowerCase();
+  return e && e.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : '';
+}
+
+function staffLogin_(body) {
+  const email = normEmail_(body.email);
+  const password = typeof body.password === 'string' ? body.password : '';
+  const generic = fail_('Wrong email or password.', 'bad_login');
+  if (!email || !password || password.length > 200) return generic;
+  const cache = CacheService.getScriptCache();
+  const key = 'stafffail:' + email;
+  const fails = Number(cache.get(key)) || 0;
+  if (fails >= WB.LOGIN_MAX_FAILS) {
+    return fail_('Too many wrong tries. Please wait 15 minutes, or ask the owner to reset your password.', 'locked');
+  }
+  const user = staffUser_(email);
+  // Hash even when the email is unknown, so response time doesn't reveal who is on the list.
+  const check = hashPassword_(password, user && user.salt ? user.salt : 'no-such-user');
+  if (!user || !user.hash || !safeEqual_(check, user.hash)) {
+    cache.put(key, String(fails + 1), WB.LOGIN_LOCK_SECONDS);
+    log_('staffLogin', '', '', fails + 1 >= WB.LOGIN_MAX_FAILS ? 'locked' : 'failed', email);
+    return generic;
+  }
+  cache.remove(key);
+  try { ss_().getSheetByName(WB.TABS.STAFF).getRange(user.row, 9).setValue(new Date()); } catch (err) { console.error('last sign-in: ' + err); }
+  log_('staffLogin', '', '', 'signed_in', email);
+  return { success: true, user: publicStaff_(user), session: user.sessionVersion };
+}
+
+function staffChangePassword_(user, body) {
+  const current = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+  const next = typeof body.newPassword === 'string' ? body.newPassword : '';
+  if (!safeEqual_(hashPassword_(current, user.salt), user.hash)) return fail_('Your current password is wrong.', 'bad_login');
+  const problem = passwordProblem_(next, user.email);
+  if (problem) return fail_(problem, 'invalid');
+  if (next === current) return fail_('Choose a password different from the current one.', 'invalid');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return fail_('The system is busy. Please try again.', 'busy');
+  try {
+    setStaffPassword_(user.row, next, false);
+  } finally {
+    lock.releaseLock();
+  }
+  log_('staffChangePassword', '', '', 'changed', user.email);
+  const fresh = staffUser_(user.email);
+  return { success: true, user: publicStaff_(fresh), session: fresh.sessionVersion };
+}
+
+function passwordProblem_(pw, email) {
+  if (pw.length < 10) return 'Use at least 10 characters.';
+  if (pw.length > 200) return 'That password is too long.';
+  if (pw.toLowerCase().indexOf(String(email).split('@')[0].toLowerCase()) >= 0) return 'Don\'t use your email in the password.';
+  if (/^(.)\1+$/.test(pw) || /^(password|floatopia|1234567890|qwertyuiop)/i.test(pw)) return 'That password is too easy to guess.';
+  return '';
+}
+
+function setStaffPassword_(row, password, mustChange) {
+  const salt = Utilities.getUuid().replace(/-/g, '');
+  const sheet = ss_().getSheetByName(WB.TABS.STAFF);
+  sheet.getRange(row, 5, 1, 4).setValues([[hashPassword_(password, salt), salt, mustChange ? 'TRUE' : 'FALSE', new Date()]]);
+  SpreadsheetApp.flush();
+}
+
+/** PBKDF2-HMAC-SHA256, one 32-byte block, hex. */
+function hashPassword_(password, salt) {
+  const P = Utilities.newBlob(String(password)).getBytes();
+  const S = Utilities.newBlob(String(salt)).getBytes().concat([0, 0, 0, 1]);
+  let u = Utilities.computeHmacSha256Signature(S, P);
+  const out = u.slice();
+  for (let i = 1; i < WB.PBKDF2_ROUNDS; i++) {
+    u = Utilities.computeHmacSha256Signature(u, P);
+    for (let j = 0; j < out.length; j++) out[j] ^= u[j];
+  }
+  return hex_(out);
+}
+
+function hex_(bytes) {
+  return bytes.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
+function tempPassword_() {
+  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const hexs = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  let s = '';
+  for (let i = 0; i + 2 <= hexs.length && s.length < 14; i += 2) {
+    const b = parseInt(hexs.substr(i, 2), 16);
+    if (b < chars.length * 4) s += chars.charAt(b % chars.length);
+  }
+  return s.slice(0, 4) + '-' + s.slice(4, 8) + '-' + s.slice(8, 12);
+}
+
+function bookingFromRow_(r, tz) {
+  const v = function (i) { return r[i] == null ? '' : r[i]; };
+  const n = function (i) { const x = Number(v(i)); return v(i) === '' || !isFinite(x) ? null : x; };
+  const iso = function (i) { const d = v(i); return Object.prototype.toString.call(d) === '[object Date]' && !isNaN(d) ? d.toISOString() : String(d); };
+  return {
+    reference: String(v(0)), createdAt: iso(2), date: dateKey_(v(3), tz), status: String(v(4)).trim(), paymentStatus: String(v(5)).trim(),
+    name: String(v(6)), mobile: String(v(7)).replace(/^'/, ''), email: String(v(8)), facebook: String(v(9)), guests: n(10),
+    cottageRate: n(11), rentals: String(v(12)), rentalsTotal: n(13), total: n(14), depositDue: n(15), amountSent: n(16), balance: n(17),
+    paymentMethod: String(v(18)), paymentReference: String(v(19)).replace(/^'/, ''), paymentDate: dateKey_(v(20), tz) || String(v(20)),
+    hasProof: /drive\.google\.com|docs\.google\.com/.test(String(v(21))), source: String(v(22)), staffNotes: String(v(24)),
+    reviewedBy: String(v(25)), reviewedAt: iso(26), extraGuests: n(27), extraGuestsTotal: n(28),
+  };
+}
+
+function staffListBookings_(user) {
+  const ss = ss_();
+  const cfg = readConfig_();
+  const items = {};
+  sheetRows_(ss.getSheetByName(WB.TABS.ITEMS), 2).forEach(function (r) {
+    const ref = String(r[0]);
+    if (!ref) return;
+    (items[ref] = items[ref] || []).push({ id: String(r[2]), name: String(r[3]), qty: Number(r[4]) || 0, unitPrice: Number(r[5]) || 0, amount: Number(r[6]) || 0 });
+  });
+  const bookings = sheetRows_(ss.getSheetByName(WB.TABS.BOOKINGS), 2)
+    .filter(function (r) { return String(r[0]).trim(); })
+    .map(function (r) { const b = bookingFromRow_(r, cfg.timezone); b.items = items[b.reference] || []; return b; });
+  return {
+    success: true, user: user, bookings: bookings, statuses: WB.STATUSES, paymentStatuses: WB.PAYMENT_STATUSES,
+    settings: { cottages: cfg.cottages, startTime: cfg.startTime, endTime: cfg.endTime, timezone: cfg.timezone, today: todayKey_(cfg.timezone) },
+  };
+}
+
+function staffCalendar_() {
+  const cfg = readConfig_();
+  const parts = takenParts_(cfg);
+  const blockedRows = [];
+  sheetRows_(ss_().getSheetByName(WB.TABS.BLOCKED), 2).forEach(function (r) {
+    const d = dateKey_(r[0], cfg.timezone);
+    if (d) blockedRows.push({ date: d, cottages: String(r[1]).trim() === '' ? null : Number(r[1]) || 0, reason: String(r[2] || '') });
+  });
+  return {
+    success: true, cottages: cfg.cottages, today: todayKey_(cfg.timezone),
+    website: parts.website, blocked: parts.blocked, legacy: parts.legacy, legacyError: parts.legacyError ? 'The existing calendar could not be read.' : '',
+    blockedRows: blockedRows,
+  };
+}
+
+/** Payment proof as base64, so staff without access to the owner's Drive can still see it. */
+function staffGetProof_(reference, who) {
+  if (!/^FWW-[A-Z0-9-]{4,30}$/.test(reference)) return fail_('Invalid reference.', 'invalid');
+  const rows = sheetRows_(ss_().getSheetByName(WB.TABS.BOOKINGS), 2);
+  const r = rows.filter(function (x) { return String(x[0]) === reference; })[0];
+  if (!r) return fail_('Not found.', 'not_found');
+  const m = String(r[21] || '').match(/[-\w]{25,}/);
+  if (!m) return fail_('No payment proof on file.', 'not_found');
+  const file = DriveApp.getFileById(m[0]);
+  const blob = file.getBlob();
+  const mime = blob.getContentType();
+  if (WB.PROOF_TYPES.indexOf(mime) < 0) return fail_('Unsupported file type.', 'invalid');
+  return { success: true, mimeType: mime, name: file.getName(), base64: Utilities.base64Encode(blob.getBytes()) };
+}
+
+function staffBlockDate_(body, who) {
+  const cfg = readConfig_();
+  const date = String(body.date || '');
+  if (!isValidDate_(date)) return fail_('Please choose a valid date.', 'invalid');
+  const blank = body.cottages == null || body.cottages === '';
+  const n = blank ? '' : Math.floor(Number(body.cottages));
+  if (!blank && !(n >= 1 && n <= cfg.cottages)) return fail_('Cottages must be between 1 and ' + cfg.cottages + '.', 'invalid');
+  const reason = clean_(body.reason, 120);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return fail_('The booking system is busy. Please try again.', 'busy');
+  try {
+    const sheet = ss_().getSheetByName(WB.TABS.BLOCKED);
+    const exists = sheetRows_(sheet, 2).some(function (r) { return dateKey_(r[0], cfg.timezone) === date; });
+    if (exists) return fail_(date + ' already has a block. Remove it first to change it.', 'invalid');
+    sheet.appendRow(["'" + date, n, reason]);
+    SpreadsheetApp.flush();
+    log_('staffBlockDate', '', '', 'blocked', date + ' · ' + (blank ? 'whole day' : n + ' cottage(s)') + (reason ? ' · ' + reason : '') + ' · by ' + who);
+    return { success: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function staffUnblockDate_(body, who) {
+  const cfg = readConfig_();
+  const date = String(body.date || '');
+  if (!isValidDate_(date)) return fail_('Please choose a valid date.', 'invalid');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return fail_('The booking system is busy. Please try again.', 'busy');
+  try {
+    const sheet = ss_().getSheetByName(WB.TABS.BLOCKED);
+    const rows = sheetRows_(sheet, 2);
+    let removed = 0;
+    // Bottom-up so row numbers stay valid while deleting.
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (dateKey_(rows[i][0], cfg.timezone) === date) { sheet.deleteRow(i + 2); removed++; }
+    }
+    if (!removed) return fail_(date + ' is not blocked.', 'not_found');
+    SpreadsheetApp.flush();
+    log_('staffUnblockDate', '', '', 'unblocked', date + ' · by ' + who);
+    return { success: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function staffActivityLog_(limit) {
+  const rows = sheetRows_(ss_().getSheetByName(WB.TABS.LOG), 2);
+  const n = Math.max(1, Math.min(500, Math.floor(limit)));
+  const out = rows.slice(-n).reverse().map(function (r) {
+    const t = r[0];
+    return {
+      at: Object.prototype.toString.call(t) === '[object Date]' && !isNaN(t) ? t.toISOString() : String(t),
+      action: String(r[1]), reference: String(r[3]), result: String(r[4]), detail: String(r[5]),
+    };
+  });
+  return { success: true, entries: out };
+}
+
+function cleanNotes_(v) {
+  return String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').trim().slice(0, 2000);
 }
 
 function tgApi_(method, payload) {
@@ -573,6 +956,71 @@ function setupWebsiteBookingSheet() {
   ensure(WB.TABS.ITEMS, WB.ITEM_HEADERS);
   ensure(WB.TABS.BLOCKED, WB.BLOCKED_HEADERS);
   ensure(WB.TABS.LOG, WB.LOG_HEADERS);
+  const staff = ensure(WB.TABS.STAFF, WB.STAFF_HEADERS);
+  staff.getRange('C2:C').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Owner', 'Staff'], true).setAllowInvalid(false).build());
+  staff.getRange('D2:D').setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
+  if (!String(staff.getRange(1, WB.STAFF_HEADERS.length).getValue())) staff.getRange(1, 1, 1, WB.STAFF_HEADERS.length).setValues([WB.STAFF_HEADERS]).setFontWeight('bold');
+  bookings.getRange('F2:F').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(WB.PAYMENT_STATUSES, true).setAllowInvalid(true).build());
+}
+
+/** Adds the "Floatopia Staff" menu to the bookings sheet. */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Floatopia Staff')
+    .addItem('Add staff member or reset password…', 'menuSetStaffPassword')
+    .addItem('Remove staff access…', 'menuRemoveStaff')
+    .addToUi();
+}
+
+/** Menu: creates or resets a staff login and shows a temporary password once. */
+function menuSetStaffPassword() {
+  const ui = SpreadsheetApp.getUi();
+  setupWebsiteBookingSheet();
+  const a = ui.prompt('Staff sign-in', 'Staff member\'s email address:', ui.ButtonSet.OK_CANCEL);
+  if (a.getSelectedButton() !== ui.Button.OK) return;
+  const email = normEmail_(a.getResponseText());
+  if (!email) { ui.alert('That doesn\'t look like an email address. Nothing was changed.'); return; }
+  const sheet = ss_().getSheetByName(WB.TABS.STAFF);
+  const rows = sheetRows_(sheet, 2);
+  let row = -1;
+  for (let i = 0; i < rows.length; i++) if (normEmail_(rows[i][0]) === email) { row = i + 2; break; }
+  if (row < 0) {
+    const n = ui.prompt('Staff sign-in', 'Name to show for ' + email + ' (e.g. "Ana"):', ui.ButtonSet.OK_CANCEL);
+    if (n.getSelectedButton() !== ui.Button.OK) return;
+    const firstOne = !rows.some(function (r) { return String(r[0]).trim(); });
+    const owner = firstOne || ui.alert('Staff sign-in', 'Make ' + email + ' an Owner?\n\nOwners can also block dates and see the activity log.', ui.ButtonSet.YES_NO) === ui.Button.YES;
+    sheet.appendRow([email, clean_(n.getResponseText(), 60), owner ? 'Owner' : 'Staff', true]);
+    row = sheet.getLastRow();
+  } else if (ui.alert('Staff sign-in', 'Reset the password for ' + email + '? They will be signed out everywhere.', ui.ButtonSet.YES_NO) !== ui.Button.YES) {
+    return;
+  } else {
+    sheet.getRange(row, 4).setValue(true);
+  }
+  const temp = tempPassword_();
+  setStaffPassword_(row, temp, true);
+  log_('staffPasswordSet', '', '', 'temporary', email + ' · by sheet owner');
+  ui.alert('Temporary password for ' + email,
+    temp + '\n\nSend it to them privately. They sign in at www.floatopia-wave.online/staff and must choose a new password. ' +
+    'This password is not stored anywhere and won\'t be shown again.', ui.ButtonSet.OK);
+}
+
+/** Menu: turns a staff login off and signs them out. */
+function menuRemoveStaff() {
+  const ui = SpreadsheetApp.getUi();
+  const a = ui.prompt('Remove staff access', 'Email address to remove:', ui.ButtonSet.OK_CANCEL);
+  if (a.getSelectedButton() !== ui.Button.OK) return;
+  const email = normEmail_(a.getResponseText());
+  const sheet = ss_().getSheetByName(WB.TABS.STAFF);
+  const rows = sheetRows_(sheet, 2);
+  for (let i = 0; i < rows.length; i++) {
+    if (normEmail_(rows[i][0]) === email) {
+      sheet.getRange(i + 2, 4).setValue(false);
+      sheet.getRange(i + 2, 5, 1, 2).setValues([['', '']]);
+      log_('staffRemoved', '', '', 'removed', email);
+      ui.alert(email + ' can no longer sign in.');
+      return;
+    }
+  }
+  ui.alert('No staff member with that email.');
 }
 
 /** Read-only self test: prints config and the next 14 days of availability to the execution log. */
