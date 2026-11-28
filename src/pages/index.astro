@@ -11,7 +11,7 @@ import { seo } from "@/config/seo";
 import { cottageInclusions } from "@/config/content";
 import { ArrowRight, ArrowUpRight, Sun, Ship, Waves as WavesIcon, Sunset, Users, Waves, Compass, Anchor, Mountain, Check } from "lucide-react";
 
-const preview = gallery.slice(0, 6);
+const preview = gallery.filter((g) => (g.kind === "image" ? g.src : g.poster.src)).slice(0, 6);
 const why = [
   { Icon: Anchor, title: "A cottage that actually floats", text: "Not a beachfront table with a sea view. You spend the day on the water itself." },
   { Icon: Waves, title: "The ocean is the activity", text: "Jetski, paddle boards and snorkel gear, right from your deck." },
