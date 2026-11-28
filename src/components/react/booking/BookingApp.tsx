@@ -357,7 +357,7 @@ export default function BookingApp({ messengerUrl }: Props) {
             <section aria-labelledby="s-summary">
               <h2 id="s-summary" className="text-title font-semibold">Review your booking</h2>
               <p className="mt-2 text-muted">Check everything before paying your deposit.</p>
-              <dl className="mt-6 space-y-3 rounded-2xl bg-foam-50 p-5 ring-1 ring-deep-900/5">
+              <dl className="mt-6 space-y-3 rounded-2xl bg-sand-100 p-5 ring-1 ring-deep-900/5">
                 <Row k="Date" v={formatDate(date, { weekday: "short", month: "short", day: "numeric", year: "numeric" })} />
                 <Row k="Time" v={`${cfg.startTime} to ${cfg.endTime}`} muted />
                 <Row k="Name" v={details.name} />
@@ -420,7 +420,7 @@ export default function BookingApp({ messengerUrl }: Props) {
               <div>
                 <p className="field-label">Proof of payment</p>
                 {file ? (
-                  <div className="flex items-center gap-4 rounded-2xl bg-foam-50 p-4 ring-1 ring-deep-900/10">
+                  <div className="flex items-center gap-4 rounded-2xl bg-sand-100 p-4 ring-1 ring-deep-900/10">
                     {file.previewUrl ? <img src={file.previewUrl} alt="Payment proof preview" className="size-16 rounded-lg object-cover" /> : <span className="grid size-16 place-items-center rounded-lg bg-white"><FileText /></span>}
                     <div className="min-w-0 flex-1 text-sm"><p className="truncate font-semibold">{file.name}</p><p className="text-muted">{(file.size / 1024).toFixed(0)} KB · ready to send</p></div>
                     <button type="button" onClick={() => setFile(null)} disabled={busy} className="grid size-10 place-items-center rounded-full ring-1 ring-deep-900/15 hover:bg-white" aria-label="Remove file"><X size={18} /></button>
@@ -430,7 +430,7 @@ export default function BookingApp({ messengerUrl }: Props) {
                     htmlFor="bk-file"
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => { e.preventDefault(); void onFile(e.dataTransfer.files[0]); }}
-                    className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-8 text-center transition hover:border-sea-400 hover:bg-foam-50 ${errors.file ? "border-red-400" : "border-deep-900/15"}`}
+                    className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-8 text-center transition hover:border-sea-400 hover:bg-sand-100 ${errors.file ? "border-red-400" : "border-deep-900/15"}`}
                   >
                     {fileBusy ? <Loader2 className="animate-spin text-sea-600" /> : <Upload className="text-sea-600" />}
                     <span className="font-semibold">{fileBusy ? "Preparing your file…" : "Upload screenshot or PDF"}</span>

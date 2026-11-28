@@ -28,13 +28,13 @@ const facts = [
 ];
 const offerLd = { "@context": "https://schema.org", "@type": "Offer", name: cottage.name, price: cottage.rate, priceCurrency: "PHP", url: "/booking", eligibleQuantity: { "@type": "QuantitativeValue", maxValue: cottage.includedGuests, unitText: "guests" } };
 ---
-<BaseLayout title={seo.cottage.title} description={seo.cottage.description} overlayHeader jsonLd={[offerLd]}>
-  <PageHero eyebrow="The Floating Cottage" title="Your own floating<br/> world for the day." intro={`A full day on the water off Samal Island, for up to ${cottage.includedGuests} guests, with a free boat ride from Bakhawan Resort.`} item={media["cottage.hero"]}>
-    <div class="mt-8 flex flex-wrap gap-3">
-      <span class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur">{peso(cottage.rate)} / day</span>
-      <span class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur">{cottage.startTime} → {cottage.endTime}</span>
-      <span class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur">{cottage.includedGuests} guests included</span>
+<BaseLayout title={seo.cottage.title} description={seo.cottage.description} jsonLd={[offerLd]}>
+  <PageHero eyebrow="The Floating Cottage" title="Your own floating <em>world</em> for the day." intro={`A full day on the water off Samal Island, for up to ${cottage.includedGuests} guests, with a free boat ride from Bakhawan Resort.`} item={media["cottage.hero"]}>
+    <div class="mt-8 flex flex-wrap gap-2.5">
+            <span class="chip">{cottage.startTime} → {cottage.endTime}</span>
+      <span class="chip">{cottage.includedGuests} guests included</span>
     </div>
+    <div slot="sticker" class="sticker absolute -bottom-6 -left-3 size-32 sm:-left-8 sm:size-36"><span><span class="block font-display text-3xl font-bold leading-none sm:text-4xl">{peso(cottage.rate)}</span><span class="mt-1 block text-xs font-bold sm:text-sm">up to {cottage.includedGuests} pax</span></span></div>
   </PageHero>
 
   <!-- Overview + booking card -->
@@ -49,7 +49,7 @@ const offerLd = { "@context": "https://schema.org", "@type": "Offer", name: cott
         <ul class="reveal mt-10 grid gap-3 sm:grid-cols-2">
           {facts.map(({ Icon, label, value }) => (
             <li class="flex items-start gap-4 rounded-2xl border border-deep-900/10 p-5">
-              <span class="grid size-10 flex-none place-items-center rounded-full bg-foam-100 text-sea-600"><Icon size={18} /></span>
+              <span class="grid size-10 flex-none place-items-center rounded-full border-2 border-deep-900 bg-sun-300 text-deep-900"><Icon size={18} /></span>
               <span><span class="block text-xs font-bold uppercase tracking-[0.16em] text-muted">{label}</span><span class="mt-0.5 block font-semibold text-deep-900">{value}</span></span>
             </li>
           ))}
@@ -104,7 +104,7 @@ const offerLd = { "@context": "https://schema.org", "@type": "Offer", name: cott
 
   <!-- Owner-supplied details -->
   {(pending.some((p) => p.items.length) || markPlaceholders) && (
-    <section class="bg-foam-50 py-24">
+    <section class="bg-sand-100 py-24">
       <div class="container-x">
         <SectionHeading eyebrow="Good to know" title="Before you arrive." />
         <div class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

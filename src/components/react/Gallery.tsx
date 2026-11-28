@@ -72,7 +72,7 @@ export default function Gallery({ items, categories, markTemp }: Props) {
         {shown.map((it, i) => (
           <li key={it.id} id={it.id} className="mb-4 break-inside-avoid animate-[fade-in_.5s_ease_both]">
             <button type="button" onClick={(e) => { lastFocus.current = e.currentTarget; setOpen(i); }}
-              className="group relative block w-full overflow-hidden rounded-2xl bg-deep-900" style={{ aspectRatio: it.aspect.replace("/", " / ") }}
+              className="group relative block w-full overflow-hidden rounded-[1.5rem] border-[5px] border-white bg-deep-900 shadow-card" style={{ aspectRatio: it.aspect.replace("/", " / ") }}
               aria-label={`Open ${it.kind === "video" ? "video" : "photo"}: ${it.alt}`}>
               <Thumb it={it} index={i} />
               <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between bg-gradient-to-t from-deep-950/70 to-transparent p-4 opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">

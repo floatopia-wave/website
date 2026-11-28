@@ -16,8 +16,8 @@ const pillars = [
   { Icon: HeartHandshake, title: "Made for groups", text: "Families, friends, teams. The cottage is built for people who like being together." },
 ];
 ---
-<BaseLayout title={seo.about.title} description={seo.about.description} overlayHeader>
-  <PageHero short eyebrow="About Floatopia" title="Discover a Different Side of Samal Island." item={media["about.hero"]} />
+<BaseLayout title={seo.about.title} description={seo.about.description}>
+  <PageHero short eyebrow="About Floatopia" title="Discover a different side of <em>Samal Island.</em>" item={media["about.hero"]} />
 
   <section class="py-24 sm:py-32">
     <div class="container-x grid items-center gap-14 lg:grid-cols-12 lg:gap-20">
@@ -33,7 +33,7 @@ const pillars = [
   </section>
 
   {(aboutContent.story || markPlaceholders) && (
-    <section class="bg-foam-50 py-24">
+    <section class="bg-sand-100 py-24">
       <div class="container-x max-w-3xl">
         <SectionHeading eyebrow="Our story" title="How Floatopia began." />
         {aboutContent.story ? (
