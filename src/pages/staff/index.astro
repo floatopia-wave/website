@@ -1,0 +1,39 @@
+---
+import "@/styles/global.css";
+import StaffApp from "@/components/react/staff/StaffApp";
+import { readCookie, readSession, sessionConfigured } from "@/lib/staff-session.server";
+import { isMock } from "@/lib/apps-script.server";
+import type { StaffUser } from "@/lib/staff-types";
+
+// Rendered per request: the session is checked on the server before any data is fetched.
+export const prerender = false;
+
+const s = readSession(readCookie(Astro.request));
+const user: StaffUser | null = s ? { email: s.email, name: s.name, role: s.role, mustChange: s.mustChange } : null;
+Astro.response.headers.set("Cache-Control", "no-store");
+Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
+Astro.response.headers.set("X-Frame-Options", "DENY");
+Astro.response.headers.set("Referrer-Policy", "same-origin");
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#08233f" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Staff · Floatopia Waves</title>
+  </head>
+  <body class="min-h-dvh bg-foam-50 text-deep-900">
+    <StaffApp client:load initialUser={user} configured={sessionConfigured()} demo={isMock()} />
+    <noscript><p class="p-6">The staff dashboard needs JavaScript.</p></noscript>
+  </body>
+</html>
+<style is:global>
+  @media print {
+    .no-print { display: none !important; }
+    body { background: white !important; }
+    .print-card { box-shadow: none !important; break-inside: avoid; }
+  }
+</style>

@@ -1,0 +1,181 @@
+// Server-only calls to the website Apps Script for the staff dashboard.
+// The backend secret is added by `call` and never reaches the browser.
+// BOOKING_MODE=mock serves sample data and two demo logins, with no backend calls at all.
+import { call, isMock } from "@/lib/apps-script.server";
+import {
+  isBlocking, PENDING,
+  type BookingUpdate, type BookingsResponse, type CalendarResponse, type LogEntry, type StaffBooking, type StaffUser,
+} from "@/lib/staff-types";
+import type { Session } from "@/lib/staff-session.server";
+
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; code?: string; data?: unknown };
+
+type Raw = { success?: boolean; error?: string; code?: string; [k: string]: unknown };
+
+const CODE_STATUS: Record<string, number> = { unauthorized: 401, bad_login: 401, forbidden: 403, must_change: 403, locked: 429, conflict: 409, date_full: 409, not_found: 404, invalid: 400, busy: 503 };
+
+async function staffCall<T>(action: string, extra: Record<string, unknown>, timeoutMs = 25_000): Promise<ApiResult<T & Raw>> {
+  const r = await call<Raw>(action, extra, timeoutMs);
+  if (!r.ok) return { ok: false, status: 503, error: "The booking system is unreachable. Please try again." };
+  const j = r.json;
+  if (j.success === true) return { ok: true, data: j as T & Raw };
+  const code = typeof j.code === "string" ? j.code : undefined;
+  return { ok: false, status: (code && CODE_STATUS[code]) || 400, error: typeof j.error === "string" ? j.error : "Request failed.", code, data: j };
+}
+
+const auth = (s: Session) => ({ staffEmail: s.email, staffSession: s.sv });
+
+// ---------------------------------------------------------------- public API
+
+export async function login(email: string, password: string): Promise<ApiResult<{ user: StaffUser; session: string }>> {
+  if (isMock()) return mock.login(email, password);
+  const r = await staffCall<{ user: StaffUser; session: string }>("staffLogin", { email, password });
+  if (r.ok && (typeof r.data.session !== "string" || !r.data.user)) return { ok: false, status: 503, error: "Unexpected reply from the booking system." };
+  return r;
+}
+
+export async function changePassword(s: Session, currentPassword: string, newPassword: string): Promise<ApiResult<{ user: StaffUser; session: string }>> {
+  if (isMock()) return { ok: false, status: 400, error: "Demo accounts can't change passwords." };
+  return staffCall("staffChangePassword", { ...auth(s), currentPassword, newPassword });
+}
+
+export async function listBookings(s: Session): Promise<ApiResult<BookingsResponse>> {
+  if (isMock()) return { ok: true, data: mock.list(s) };
+  return staffCall("staffListBookings", auth(s), 40_000);
+}
+
+export async function updateBooking(s: Session, u: BookingUpdate): Promise<ApiResult<{ booking: StaffBooking }>> {
+  if (isMock()) return mock.update(s, u);
+  return staffCall("staffUpdateBooking", { ...auth(s), ...u });
+}
+
+export async function calendar(s: Session): Promise<ApiResult<CalendarResponse>> {
+  if (isMock()) return { ok: true, data: mock.calendar() };
+  return staffCall("staffCalendar", auth(s), 40_000);
+}
+
+export async function blockDate(s: Session, date: string, cottages: number | null, reason: string): Promise<ApiResult<object>> {
+  if (isMock()) return mock.block(s, date, cottages, reason);
+  return staffCall("staffBlockDate", { ...auth(s), date, cottages, reason });
+}
+
+export async function unblockDate(s: Session, date: string): Promise<ApiResult<object>> {
+  if (isMock()) return mock.unblock(s, date);
+  return staffCall("staffUnblockDate", { ...auth(s), date });
+}
+
+export async function activityLog(s: Session): Promise<ApiResult<{ entries: LogEntry[] }>> {
+  if (isMock()) return s.role === "Owner" ? { ok: true, data: { entries: mock.log } } : { ok: false, status: 403, error: "Owner access required.", code: "forbidden" };
+  return staffCall("staffActivityLog", { ...auth(s), limit: 300 });
+}
+
+export async function proof(s: Session, reference: string): Promise<ApiResult<{ mimeType: string; name: string; base64: string }>> {
+  if (isMock()) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="640"><rect width="100%" height="100%" fill="#e6f6f5"/><text x="50%" y="50%" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#08233f">Sample payment proof · ${reference}</text></svg>`;
+    return { ok: true, data: { mimeType: "image/svg+xml", name: "sample.svg", base64: Buffer.from(svg).toString("base64") } };
+  }
+  return staffCall("staffGetProof", { ...auth(s), reference }, 40_000);
+}
+
+// ---------------------------------------------------------------- mock (BOOKING_MODE=mock)
+
+const mock = (() => {
+  const users: Record<string, StaffUser> = {
+    "owner@demo.test": { email: "owner@demo.test", name: "Demo Owner", role: "Owner", mustChange: false },
+    "staff@demo.test": { email: "staff@demo.test", name: "Demo Staff", role: "Staff", mustChange: false },
+  };
+  const PASSWORD = "floatopia-demo";
+  const manila = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  const add = (ymd: string, n: number) => new Date(Date.parse(ymd + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const names = ["Juan Dela Cruz", "Maria Santos", "Paolo Reyes", "Andrea Lim", "Carlo Mendoza", "Bea Villanueva", "Mark Tan", "Grace Uy", "Leo Navarro", "Ana Ramos"];
+  const statuses = [PENDING, PENDING, "Confirmed", "Confirmed", "Upcoming", "Completed", "Cancelled", "Confirmed", PENDING, "Rejected"];
+  const today = manila();
+  const bookings: StaffBooking[] = names.map((name, i) => {
+    const guests = [12, 30, 25, 40, 18, 22, 45, 10, 28, 15][i]!;
+    const extra = Math.max(0, guests - 25);
+    const items = i % 3 === 0 ? [{ id: "jetski", name: "Jetski", qty: 1, unitPrice: 7000, amount: 7000 }] : i % 3 === 1 ? [{ id: "snorkel", name: "Snorkel set", qty: 4, unitPrice: 150, amount: 600 }] : [];
+    const rentalsTotal = items.reduce((s, x) => s + x.amount, 0);
+    const total = 4500 + extra * 100 + rentalsTotal;
+    const sent = i % 4 === 0 ? total : 2000;
+    const date = add(today, [2, 3, 0, 0, 9, -6, 5, 14, 3, 7][i]!);
+    return {
+      reference: `FWW-${date.slice(5, 7)}${date.slice(8, 10)}${date.slice(2, 4)}-DEMO${i}`,
+      createdAt: new Date(Date.now() - (10 - i) * 7200e3).toISOString(),
+      date, status: statuses[i]!, paymentStatus: statuses[i] === PENDING ? "Pending Verification" : statuses[i] === "Rejected" ? "Rejected" : "Verified",
+      name, mobile: `0917${String(1234567 + i * 111).padStart(7, "0")}`, email: i % 2 ? "" : `${name.split(" ")[0]!.toLowerCase()}@example.com`,
+      facebook: i % 3 === 0 ? "https://facebook.com/example" : "", guests, cottageRate: 4500,
+      rentals: items.map((x) => `${x.name} × ${x.qty}`).join(", "), rentalsTotal, total, depositDue: 2000, amountSent: sent, balance: Math.max(0, total - sent),
+      paymentMethod: i % 2 ? "PNB" : "GCash", paymentReference: String(90123450 + i), paymentDate: add(today, -1), hasProof: true, source: "website",
+      staffNotes: i === 3 ? "Bringing a birthday cake" : "", reviewedBy: statuses[i] === PENDING ? "" : "Demo Owner",
+      reviewedAt: statuses[i] === PENDING ? "" : new Date(Date.now() - 3600e3).toISOString(), extraGuests: extra, extraGuestsTotal: extra * 100, items,
+    };
+  });
+  const blockedRows: CalendarResponse["blockedRows"] = [{ date: add(today, 11), cottages: null, reason: "Maintenance" }];
+  const legacy: Record<string, number> = { [add(today, 2)]: 1, [add(today, 4)]: 2, [add(today, 9)]: 1 };
+  const log: LogEntry[] = [{ at: new Date().toISOString(), action: "staffLogin", reference: "", result: "signed_in", detail: "owner@demo.test" }];
+  const note = (action: string, reference: string, result: string, detail: string) => log.unshift({ at: new Date().toISOString(), action, reference, result, detail });
+  const taken = () => {
+    const t: Record<string, number> = {};
+    for (const b of bookings) if (isBlocking(b.status)) t[b.date] = (t[b.date] ?? 0) + 1;
+    for (const r of blockedRows) t[r.date] = (t[r.date] ?? 0) + (r.cottages ?? 2);
+    for (const [d, n] of Object.entries(legacy)) t[d] = (t[d] ?? 0) + n;
+    return t;
+  };
+
+  return {
+    log,
+    login(email: string, password: string): ApiResult<{ user: StaffUser; session: string }> {
+      const u = users[email.trim().toLowerCase()];
+      if (!u || password !== PASSWORD) return { ok: false, status: 401, error: "Wrong email or password.", code: "bad_login" };
+      note("staffLogin", "", "signed_in", u.email);
+      return { ok: true, data: { user: u, session: "demo" } };
+    },
+    list(s: Session): BookingsResponse {
+      return {
+        user: users[s.email] ?? { email: s.email, name: s.name, role: s.role, mustChange: false },
+        bookings: structuredClone(bookings),
+        statuses: [PENDING, "Confirmed", "Upcoming", "Checked In", "Completed", "Cancelled", "Rejected"],
+        paymentStatuses: ["Pending Verification", "Verified", "Fully Paid", "Rejected", "Refunded"],
+        settings: { cottages: 2, startTime: "8:00 AM", endTime: "4:00 PM", timezone: "Asia/Manila", today: manila() },
+      };
+    },
+    update(s: Session, u: BookingUpdate): ApiResult<{ booking: StaffBooking }> {
+      const b = bookings.find((x) => x.reference === u.reference);
+      if (!b) return { ok: false, status: 404, error: "Not found.", code: "not_found" };
+      if (b.status !== u.expectedStatus) return { ok: false, status: 409, error: `Someone else already changed this booking to ${b.status}. Refresh to see the latest.`, code: "conflict", data: { booking: b } };
+      if (u.status && u.status !== b.status) {
+        if (isBlocking(u.status) && !isBlocking(b.status) && (taken()[b.date] ?? 0) >= 2) return { ok: false, status: 409, error: `${b.date} is already fully booked, so this booking cannot be re-activated.`, code: "date_full" };
+        if (u.paymentStatus === undefined && b.status === PENDING) b.paymentStatus = u.status === "Confirmed" ? "Verified" : u.status === "Rejected" ? "Rejected" : b.paymentStatus;
+        b.status = u.status;
+      }
+      if (u.paymentStatus !== undefined) b.paymentStatus = u.paymentStatus;
+      if (u.notes !== undefined) b.staffNotes = u.notes.slice(0, 2000);
+      b.reviewedBy = s.name || s.email;
+      b.reviewedAt = new Date().toISOString();
+      note("staffUpdate", b.reference, b.status.toLowerCase(), `by ${b.reviewedBy}`);
+      return { ok: true, data: { booking: structuredClone(b) } };
+    },
+    calendar(): CalendarResponse {
+      const website: Record<string, number> = {};
+      for (const b of bookings) if (isBlocking(b.status)) website[b.date] = (website[b.date] ?? 0) + 1;
+      const blocked: Record<string, number> = {};
+      for (const r of blockedRows) blocked[r.date] = (blocked[r.date] ?? 0) + (r.cottages ?? 2);
+      return { cottages: 2, today: manila(), website, blocked, legacy: { ...legacy }, legacyError: "", blockedRows: structuredClone(blockedRows) };
+    },
+    block(s: Session, date: string, cottages: number | null, reason: string): ApiResult<object> {
+      if (s.role !== "Owner") return { ok: false, status: 403, error: "Owner access required.", code: "forbidden" };
+      if (blockedRows.some((r) => r.date === date)) return { ok: false, status: 400, error: `${date} already has a block. Remove it first to change it.`, code: "invalid" };
+      blockedRows.push({ date, cottages, reason });
+      note("staffBlockDate", "", "blocked", `${date} · by ${s.name}`);
+      return { ok: true, data: {} };
+    },
+    unblock(s: Session, date: string): ApiResult<object> {
+      if (s.role !== "Owner") return { ok: false, status: 403, error: "Owner access required.", code: "forbidden" };
+      const i = blockedRows.findIndex((r) => r.date === date);
+      if (i < 0) return { ok: false, status: 404, error: `${date} is not blocked.`, code: "not_found" };
+      blockedRows.splice(i, 1);
+      note("staffUnblockDate", "", "unblocked", `${date} · by ${s.name}`);
+      return { ok: true, data: {} };
+    },
+  };
+})();

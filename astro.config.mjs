@@ -5,14 +5,14 @@ import sitemap from "@astrojs/sitemap";
 import vercel from "@astrojs/vercel";
 import tailwindcss from "@tailwindcss/vite";
 
-// Content pages are pre-rendered (static HTML). Only /api/* runs on the server,
-// because those endpoints hold the website backend's secret.
+// Content pages are pre-rendered (static HTML). Only /api/* and /staff run on the server,
+// because they hold the website backend's secret or check a staff session.
 export default defineConfig({
   site: process.env.PUBLIC_SITE_URL || "https://www.floatopia-wave.online",
   output: "static",
   devToolbar: { enabled: false },
   adapter: vercel(),
-  integrations: [react(), sitemap({ filter: (page) => !page.includes("/api/") })],
+  integrations: [react(), sitemap({ filter: (page) => !page.includes("/api/") && !page.includes("/staff") })],
   vite: { plugins: [tailwindcss()] },
   env: {
     schema: {
@@ -23,6 +23,8 @@ export default defineConfig({
       // "dryrun": real backend, real availability and validation, but the script saves nothing,
       //           uploads nothing and sends no notifications.
       // "live": real bookings. Defaults to mock so nobody books by accident.
+      // Signs the staff dashboard's session cookie. Long random string (32+ characters).
+      STAFF_SESSION_SECRET: envField.string({ context: "server", access: "secret", optional: true }),
       BOOKING_MODE: envField.enum({ context: "server", access: "secret", values: ["mock", "dryrun", "live"], default: "mock" }),
       // Optional analytics IDs (modules stay off when empty).
       PUBLIC_GA_MEASUREMENT_ID: envField.string({ context: "client", access: "public", optional: true }),

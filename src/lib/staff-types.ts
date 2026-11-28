@@ -1,0 +1,72 @@
+// Shapes shared by the staff dashboard (browser) and its /api/staff/* endpoints (server).
+
+export type StaffRole = "Owner" | "Staff";
+export type StaffUser = { email: string; name: string; role: StaffRole; mustChange: boolean };
+
+export type BookingItem = { id: string; name: string; qty: number; unitPrice: number; amount: number };
+
+export type StaffBooking = {
+  reference: string;
+  createdAt: string;
+  date: string;
+  status: string;
+  paymentStatus: string;
+  name: string;
+  mobile: string;
+  email: string;
+  facebook: string;
+  guests: number | null;
+  cottageRate: number | null;
+  rentals: string;
+  rentalsTotal: number | null;
+  total: number | null;
+  depositDue: number | null;
+  amountSent: number | null;
+  balance: number | null;
+  paymentMethod: string;
+  paymentReference: string;
+  paymentDate: string;
+  hasProof: boolean;
+  source: string;
+  staffNotes: string;
+  reviewedBy: string;
+  reviewedAt: string;
+  extraGuests: number | null;
+  extraGuestsTotal: number | null;
+  items: BookingItem[];
+};
+
+export type StaffSettings = { cottages: number; startTime: string; endTime: string; timezone: string; today: string };
+
+export type BookingsResponse = {
+  user: StaffUser;
+  bookings: StaffBooking[];
+  statuses: string[];
+  paymentStatuses: string[];
+  settings: StaffSettings;
+};
+
+export type CalendarResponse = {
+  cottages: number;
+  today: string;
+  website: Record<string, number>;
+  blocked: Record<string, number>;
+  legacy: Record<string, number>;
+  legacyError: string;
+  blockedRows: { date: string; cottages: number | null; reason: string }[];
+};
+
+export type LogEntry = { at: string; action: string; reference: string; result: string; detail: string };
+
+export type BookingUpdate = {
+  reference: string;
+  expectedStatus: string;
+  status?: string;
+  paymentStatus?: string;
+  notes?: string;
+};
+
+/** Statuses that hold a cottage. Same list as the backend. */
+export const BLOCKING_STATUSES = ["", "pending", "pending payment verification", "confirmed", "upcoming", "checked in"];
+export const isBlocking = (s: string) => BLOCKING_STATUSES.includes(s.trim().toLowerCase());
+export const PENDING = "Pending Payment Verification";
