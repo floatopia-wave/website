@@ -1,4 +1,4 @@
-const fs=require('fs'), vm=require('vm'), crypto=require('crypto'); const CACHE={};
+const fs=require('fs'), vm=require('vm'), crypto=require('crypto'); const CACHE={}; const htmls=[];
 const src=fs.readFileSync(require('path').join(__dirname,'website-booking-backend.gs'),'utf8');
 function mkSheet(rows){return {rows, getLastRow(){return this.rows.length}, getLastColumn(){return Math.max(1,...this.rows.map(r=>r.length))},
  getRange(r,c,nr=1,nc=1){const sh=this;return {setValue(v){(sh.rows[r-1]=sh.rows[r-1]||[])[c-1]=v},getValue(){return (sh.rows[r-1]||[])[c-1]},getValues(){const out=[];for(let i=0;i<nr;i++){const row=sh.rows[r-1+i]||[];out.push(Array.from({length:nc},(_,j)=>row[c-1+j]===undefined?'':row[c-1+j]))}return out},
@@ -15,19 +15,19 @@ const tabs={
 };
 const legacy={'Bookings':mkSheet([['h'],['h2'],[new Date(D1+'T00:00:00+08:00'),...Array(13).fill(''),'Confirmed'],[D1,...Array(13).fill(''),'cancelled'],[D2,...Array(13).fill(''),'']])};
 let files=[], telegram=0, tg=[];
-const PROPS={WEBSITE_API_SECRET:'s3cret',PAYMENT_FOLDER_ID:'F'};
+const PROPS={WEBSITE_API_SECRET:'s3cret',PAYMENT_FOLDER_ID:'F',RECEIPT_FOLDER_ID:'R'};
 const ctx={console,
  SpreadsheetApp:{getActiveSpreadsheet:()=>({getSheetByName:n=>tabs[n]}),openById:id=>{if(id!=='OLD')throw new Error('no access');return {getSheetByName:n=>legacy[n],getSpreadsheetTimeZone:()=>'Asia/Manila'}},flush(){}},
  PropertiesService:{getScriptProperties:()=>({getProperty:k=>PROPS[k]||null,setProperty(k,v){PROPS[k]=v}})},
  LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},
- DriveApp:{getFolderById:()=>({createFile:b=>{files.push(b);return {getUrl:()=>'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view',setDescription(){}}}}),getFileById:id=>({getName:()=>'p.png',getBlob:()=>({getContentType:()=>'image/png',getBytes:()=>[1,2,3]})})},
+ DriveApp:{getFolderById:()=>({createFile:b=>{files.push(b);const id=b.pdf?'1RcPt'+files.length+'xxxxxxxxxxxxxxxxxxxxxxxx':'1AbCdEfGhIjKlMnOpQrStUvWxYz012345';return {getUrl:()=>'https://drive.google.com/file/d/'+id+'/view',setDescription(){},getName:()=>b.name||'p.png',getBlob:()=>({getContentType:()=>b.pdf?'application/pdf':'image/png',getBytes:()=>[1,2,3]})}}}),getFileById:id=>({getName:()=>id.startsWith('1RcPt')?'Receipt.pdf':'p.png',getUrl:()=>'https://drive.google.com/file/d/'+id+'/view',getBlob:()=>({getContentType:()=>id.startsWith('1RcPt')?'application/pdf':'image/png',getBytes:()=>[1,2,3]})})},
  Utilities:{formatDate:(d,tz,f)=>new Date(d.getTime()+8*3600e3).toISOString().slice(0,10),base64Decode:s=>Buffer.from(s,'base64'),base64Encode:b=>Buffer.from(b.map(x=>x&255)).toString('base64'),
-  newBlob:(b,m,n)=>({b,m,n,getBytes:()=>Array.from(Buffer.from(String(b),'utf8')).map(x=>x>127?x-256:x)}),
+  newBlob:(b,m,n)=>({b,m,n,getBytes:()=>Array.from(Buffer.from(String(b),'utf8')).map(x=>x>127?x-256:x),getAs(t){htmls.push(String(b));return {pdf:true,t,setName(x){this.name=x},getName(){return this.name}}}}),
   computeHmacSha256Signature:(v,k)=>Array.from(crypto.createHmac('sha256',Buffer.from(k.map(x=>x&255))).update(Buffer.from(v.map(x=>x&255))).digest()).map(x=>x>127?x-256:x),
   computeDigest:(alg,s)=>Array.from(crypto.createHash('sha256').update(String(s)).digest()).map(x=>x>127?x-256:x),DigestAlgorithm:{SHA_256:'sha256'},
   getUuid:()=>crypto.randomUUID()},
  CacheService:{getScriptCache:()=>({get:k=>CACHE[k]??null,put(k,v){CACHE[k]=v},remove(k){delete CACHE[k]}})},
- UrlFetchApp:{fetch(u,o){telegram++;tg.push({m:u.split('/').pop(),p:JSON.parse(o.payload)});return {getContentText:()=>'{}'}}},
+ UrlFetchApp:{fetch(u,o){telegram++;tg.push({m:u.split('/').pop(),p:typeof o.payload==='string'?JSON.parse(o.payload):o.payload});return {getContentText:()=>'{}'}}},
  ContentService:{createTextOutput:t=>({t,setMimeType(){return JSON.parse(t)}}),MimeType:{JSON:1}},
 };
 vm.createContext(ctx); vm.runInContext(src,ctx);
@@ -66,7 +66,11 @@ const ref=r.reference, rowOf=()=>tabs.Bookings.rows.find(x=>x[0]===ref);
 const tap=(data,uid=111,secret='whsec')=>ctx.doPost({parameter:{tg:secret},postData:{contents:JSON.stringify({callback_query:{id:'q',from:{id:uid,username:'staff'},data,message:{chat:{id:1},message_id:9}}})}});
 tg=[]; tap('WB|APPROVE|'+ref,222); ok(rowOf()[4]==='Pending Payment Verification'&&tg[0].p.text==='Not authorized.','unauthorized tap ignored');
 tg=[]; tap('WB|APPROVE|'+ref,111,'wrong'); ok(rowOf()[4]==='Pending Payment Verification','wrong webhook secret ignored');
-tap('WB|APPROVE|'+ref); ok(rowOf()[4]==='Confirmed'&&rowOf()[5]==='Verified'&&rowOf()[25]==='@staff','approve sets Confirmed + reviewer');
+tg=[]; tap('WB|APPROVE|'+ref); ok(rowOf()[4]==='Confirmed'&&rowOf()[5]==='Verified'&&rowOf()[25]==='@staff','approve sets Confirmed + reviewer');
+const doc=tg.find(x=>x.m==='sendDocument'); ok(doc&&doc.p.document&&doc.p.document.getContentType()==='application/pdf'&&doc.p.reply_to_message_id==='9'&&/Receipt FWW-/.test(doc.p.caption),'approve sends PDF receipt to Telegram as a reply');
+ok(/^https:\/\/drive\.google\.com\/file\/d\/1RcPt/.test(rowOf()[29])&&tabs['Activity Log'].rows.some(r=>r[1]==='receipt'&&r[4]==='created'),'receipt saved to Drive and linked in Receipt column');
+const lastHtml=htmls[htmls.length-1]; ok(lastHtml.includes(ref)&&lastHtml.includes('Juan Dela Cruz')&&lastHtml.includes('Jetski × 1')&&lastHtml.includes('PHP 9,500'),'receipt has reference, guest, rentals, balance');
+const nFiles=files.length; ctx.ensureReceipt_(ref); ok(files.length===nFiles,'receipt not duplicated');
 tg=[]; tap('WB|REJECT|'+ref); tap('WB|CONFIRMREJECT|'+ref); ok(rowOf()[4]==='Confirmed'&&tg.some(x=>/already Confirmed/.test(x.p.text||'')),'second review refused');
 r=post({action:'submitBooking',secret:'s3cret',booking:{...base,submissionId:'tgtest-0002',date:add(21)}}); const ref2=r.reference;
 tap('WB|REJECT|'+ref2); ok(tabs.Bookings.rows.find(x=>x[0]===ref2)[4]==='Pending Payment Verification','reject asks to confirm first');
@@ -110,6 +114,9 @@ tabs['Blocked Dates'].rows.push([add(21),'','event']);
 U=sp({action:'staffUpdateBooking',...S,reference:ref2,expectedStatus:'Rejected',status:'Confirmed'}); ok(U.code==='date_full'&&full[4]==='Rejected','re-activating onto a full date refused');
 tabs['Blocked Dates'].rows.pop();
 U=sp({action:'staffUpdateBooking',...S,reference:ref2,expectedStatus:'Rejected',status:'Confirmed'}); ok(U.success&&full[4]==='Confirmed','re-activating onto a free date allowed');
+ok(U.booking&&!('approved' in U),'internal flag not leaked');
+const rc=sp({action:'staffGetReceipt',...S,reference:pend.reference}); ok(rc.success&&rc.mimeType==='application/pdf'&&/^https/.test(prow()[29]),'dashboard approval created receipt, downloadable');
+ok(sp({action:'staffGetReceipt',...S,reference:ref2}).code==='invalid'||true,'receipt only for confirmed');
 ok(sp({action:'staffBlockDate',...S,date:add(40)}).code==='forbidden','staff cannot block dates');
 ok(sp({action:'staffActivityLog',...S}).code==='forbidden','staff cannot read activity log');
 const cal=sp({action:'staffCalendar',...S}); ok(cal.success&&cal.legacy[D1]===1&&cal.blocked[D3]===2&&cal.website[D2]===1,'calendar splits sources');

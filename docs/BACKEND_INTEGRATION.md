@@ -66,6 +66,12 @@ website uses its **own bot** in the same group chat:
    (keeps the same URL).
 5. Run `setupTelegramButtons` once. It refuses to run if the bot already belongs to another script.
 
+Receipts: approving a deposit (the Telegram button or the staff page) creates a **PDF receipt**, saves it in the
+Drive folder "Floatopia Website Receipts" (`RECEIPT_FOLDER_ID`, created on first use), writes the link in the
+Bookings **Receipt** column and sends the PDF to the Telegram group (as a reply to the booking alert). Staff can
+download it, or make one for a booking approved earlier, from the booking on the staff page. A receipt is made
+once per booking and reused after that.
+
 Taps: **✅ Approve deposit** sets Status = Confirmed, Payment Status = Verified, and fills Reviewed By / At.
 **❌ Reject payment** asks "Yes, reject?" first, then sets Rejected, which frees the date. Only people in
 `TELEGRAM_ALLOWED_USER_IDS` can tap; a booking that's already reviewed can't be changed from Telegram.
@@ -137,6 +143,6 @@ the existing script to also count the new sheet; (c) move all booking channels t
 
 ## Offline checks
 
-`npm run test:backend` runs the script against fake Sheets/Drive/Lock/Telegram services (62 checks, including Telegram buttons, extra-guest pricing and the staff dashboard actions: secret, config,
+`npm run test:backend` runs the script against fake Sheets/Drive/Lock/Telegram services (69 checks, including Telegram buttons, extra-guest pricing and the staff dashboard actions: secret, config,
 legacy merge, blocked dates, price tamper, inactive rental, dry run, save, duplicate, date full, validation,
 fail-closed).
