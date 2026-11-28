@@ -49,7 +49,7 @@ export const media = {
   "home.hero": {
     kind: "video",
     src: null, // e.g. "/assets/videos/hero.mp4" (muted, 10–20 s loop, under 8 MB)
-    poster: img("/assets/jetski/jetski-riders", "Two riders in life vests speeding across clear turquoise water on a jetski, trailing white spray", "Wide aerial of the cottage on the water", "16/9", false, "45% 62%"),
+    poster: img("/assets/cottage/cottage-paddle-boards", "The Floatopia Waves floating cottage with its slide and green cabin on calm water, guests on the deck and kids in life vests on paddle boards in front", "Wide aerial of the cottage on the water", "16/9", false, "62% 45%"),
     alt: "Floatopia Waves floating cottage on the water",
     brief: "10–20 second cinematic loop: cottage, water, guests having fun",
     aspect: "16/9",
@@ -66,7 +66,7 @@ export const media = {
   "exp.relax": img("/assets/activities/swimming-by-the-cottage", "Guests in life jackets and swim rings floating in the sea next to the cottage", "Friends or family unwinding on the deck", "4/5", false, "40% 60%"),
 
   // Floating Cottage page
-  "cottage.hero": img("/assets/cottage/cottage-aerial-group", "Floatopia Waves floating cottage from a drone, with its stairs, slide and guests on both levels", "Hero shot of the cottage", "21/9", false, "50% 45%"),
+  "cottage.hero": img("/assets/cottage/cottage-paddle-boards", "The floating cottage on calm water off Samal Island, with its slide, covered deck and comfort room cabin", "Hero shot of the cottage", "21/9", false, "62% 45%"),
   "cottage.detail1": img("/assets/gallery/group-under-roof", "A large group posing on the open deck under the cottage roof, with the sea on both sides", "Interior or deck detail", "4/3", false, "50% 60%"),
   "cottage.detail2": img("/assets/cottage/life-jackets-deck", "Orange life jackets laid out on the wooden deck, ready for guests", "Safety gear on deck", "4/3", false, "50% 70%"),
   "cottage.detail3": img(null, "Evening on the floating cottage", "The cottage in the evening", "4/3"),
@@ -84,7 +84,7 @@ export const media = {
   "about.hero": img("/assets/gallery/group-boat-boards", "Guests on paddle boards in clear water off Samal Island, with a boat and palm-lined shore behind", "Samal Island scenery", "21/9", false, "55% 50%"),
   "about.story": img(null, "The Floatopia Waves team", "Owners or team on the cottage", "4/5"),
   "contact.hero": img("/assets/activities/swimming-tubes", "Guests swimming beside the floating cottage while others watch from the deck", "Arrival by boat", "21/9", false, "40% 50%"),
-  "booking.side": img("/assets/cottage/cottage-aerial-group", "The floating cottage you are booking, seen from a drone", "Cottage shot for the booking page", "3/4", false, "50% 45%"),
+  "booking.side": img("/assets/cottage/cottage-paddle-boards", "The floating cottage you are booking, with guests on the deck", "Cottage shot for the booking page", "3/4", false, "62% 45%"),
 } as const;
 
 export type MediaKey = Exclude<keyof typeof media, "logo">;
@@ -106,7 +106,8 @@ export type GalleryItem = (ImageSlot | VideoSlot) & { id: string; category: Gall
 const g = (id: string, category: GalleryCategory, slot: ImageSlot | VideoSlot, span?: GalleryItem["span"]): GalleryItem => ({ ...slot, id, category, span });
 
 export const gallery: GalleryItem[] = [
-  g("cottage-aerial", "Floating Cottage", img("/assets/hero/cottage-aerial-guests", "Drone view of the floating cottage with a big group waving from the decks", "Wide aerial of the cottage", "16/9", false), "big"),
+  g("cottage-front", "Floating Cottage", img("/assets/cottage/cottage-paddle-boards", "The floating cottage with kids on paddle boards in front", "The cottage", "16/9", false), "big"),
+  g("cottage-aerial", "Floating Cottage", img("/assets/hero/cottage-aerial-guests", "Drone view of the floating cottage with a big group waving from the decks", "Wide aerial of the cottage", "16/9", false), "wide"),
   g("paddle-1", "Watersports", img("/assets/watersports/temp-paddle-1", "Guest paddling a stand-up board in turquoise water", "Paddle boarding", "3/4", true), "tall"),
   g("jetski-1", "Jetski Adventures", img("/assets/jetski/jetski-turn", "A jetski carving a tight circle of white spray", "Jetski turning, water spray", "4/3", false)),
   g("video-1", "Ocean Experiences", { kind: "video", src: null, poster: img(null, "Video: a day at Floatopia", "Video poster frame", "16/9"), alt: "Video of a day at Floatopia Waves", brief: "30–60 s highlight video", aspect: "16/9", temporary: false }, "wide"),
