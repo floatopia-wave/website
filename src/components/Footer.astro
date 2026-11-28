@@ -1,0 +1,58 @@
+---
+import Logo from "./Logo.astro";
+import { nav, bookHref } from "@/config/navigation";
+import { business, locationLine, messengerLink } from "@/config/business";
+import { MapPin, Phone, Mail, MessageCircle } from "lucide-react";
+import { FacebookIcon as Facebook, InstagramIcon as Instagram } from "./react/BrandIcons";
+const c = business.contact;
+const msg = messengerLink();
+const year = new Date().getFullYear();
+const socials = [
+  { href: c.facebookUrl, label: "Facebook", Icon: Facebook },
+  { href: c.instagramUrl, label: "Instagram", Icon: Instagram },
+  { href: msg, label: "Messenger", Icon: MessageCircle },
+].filter((s) => s.href);
+---
+<footer class="relative overflow-hidden bg-deep-950 text-white">
+  <svg class="absolute -top-px left-0 h-10 w-full text-white" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 0h1440v12c-120 16-240 24-360 16S840 4 720 12 480 36 360 32 120 12 0 20z" fill="currentColor" />
+  </svg>
+  <div class="container-x grid gap-12 pt-24 pb-10 md:grid-cols-12">
+    <div class="md:col-span-5">
+      <Logo tone="light" />
+      <p class="mt-6 max-w-sm text-sm leading-relaxed text-white/65">
+        A floating cottage and ocean adventure base on {business.location.area}. Overnight stays, watersports and good company on the water.
+      </p>
+      <a href={bookHref} class="btn btn-primary mt-8">Check availability</a>
+    </div>
+
+    <nav aria-label="Footer" class="md:col-span-3">
+      <h2 class="text-xs font-bold uppercase tracking-[0.2em] text-sea-300">Explore</h2>
+      <ul class="mt-5 space-y-3 text-sm">
+        <li><a href="/" class="text-white/75 hover:text-white">Home</a></li>
+        {nav.map((n) => <li><a href={n.href} class="text-white/75 hover:text-white">{n.label}</a></li>)}
+        <li><a href={bookHref} class="text-white/75 hover:text-white">Booking</a></li>
+      </ul>
+    </nav>
+
+    <div class="md:col-span-4">
+      <h2 class="text-xs font-bold uppercase tracking-[0.2em] text-sea-300">Find us</h2>
+      <ul class="mt-5 space-y-4 text-sm text-white/75">
+        <li class="flex gap-3"><MapPin size={18} className="mt-0.5 flex-none text-sea-400" /><span>{business.location.address ? `${business.location.address}, ` : ""}{locationLine}</span></li>
+        <li class="flex gap-3"><Phone size={18} className="mt-0.5 flex-none text-sea-400" />{c.phone ? <a href={`tel:${c.phone.replace(/\s/g, "")}`} class="hover:text-white">{c.phone}</a> : <span class="text-white/40 italic">Phone number coming soon</span>}</li>
+        <li class="flex gap-3"><Mail size={18} className="mt-0.5 flex-none text-sea-400" />{c.email ? <a href={`mailto:${c.email}`} class="hover:text-white">{c.email}</a> : <span class="text-white/40 italic">Email coming soon</span>}</li>
+      </ul>
+      {socials.length > 0 && (
+        <ul class="mt-6 flex gap-2" aria-label="Social media">
+          {socials.map(({ href, label, Icon }) => (
+            <li><a href={href!} target="_blank" rel="noopener" aria-label={label} class="grid size-11 place-items-center rounded-full border border-white/15 text-white/80 transition hover:border-sun-400 hover:bg-sun-400 hover:text-deep-900"><Icon size={18} /></a></li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </div>
+  <div class="container-x flex flex-col gap-2 border-t border-white/10 py-6 text-xs text-white/45 sm:flex-row sm:justify-between">
+    <p>© {year} {business.legalName}. All rights reserved.</p>
+    <p>{locationLine}</p>
+  </div>
+</footer>

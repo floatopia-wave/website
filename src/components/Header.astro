@@ -1,0 +1,99 @@
+---
+import Logo from "./Logo.astro";
+import { nav, bookHref } from "@/config/navigation";
+import { locationLine, messengerLink } from "@/config/business";
+import { Menu, X, MessageCircle } from "lucide-react";
+interface Props { overlay?: boolean }
+const { overlay = false } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, "") || "/";
+const msg = messengerLink();
+---
+<header
+  id="site-header"
+  data-overlay={overlay ? "true" : "false"}
+  class="group/h fixed inset-x-0 top-0 z-50 transition-[background-color,box-shadow,color] duration-500"
+>
+  <div class="container-x flex h-[4.5rem] items-center justify-between gap-6">
+    <span class="header-logo-light"><Logo tone="light" /></span>
+    <span class="header-logo-dark"><Logo tone="dark" /></span>
+
+    <nav aria-label="Main" class="hidden lg:block">
+      <ul class="flex items-center gap-1">
+        {nav.map((n) => (
+          <li>
+            <a
+              href={n.href}
+              aria-current={path === n.href ? "page" : undefined}
+              class="nav-link relative rounded-full px-3.5 py-2 text-sm font-semibold transition-colors"
+            >{n.label}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+
+    <div class="flex items-center gap-2">
+      <a href={bookHref} class="btn btn-primary btn-sm hidden sm:inline-flex">Book your stay</a>
+      <button
+        type="button"
+        id="menu-open"
+        class="menu-btn grid size-11 place-items-center rounded-full lg:hidden"
+        aria-label="Open menu"
+        aria-expanded="false"
+        aria-controls="mobile-menu"
+      ><Menu size={22} /></button>
+    </div>
+  </div>
+</header>
+
+<div id="mobile-menu" class="fixed inset-0 z-[60] hidden flex-col bg-deep-950 text-white lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+  <div class="container-x flex h-[4.5rem] items-center justify-between">
+    <Logo tone="light" />
+    <button type="button" id="menu-close" class="grid size-11 place-items-center rounded-full border border-white/20" aria-label="Close menu"><X size={22} /></button>
+  </div>
+  <nav aria-label="Mobile" class="container-x flex-1 overflow-y-auto pt-6">
+    <ul class="space-y-1">
+      <li><a href="/" class="block py-3 font-display text-4xl font-semibold">Home</a></li>
+      {nav.map((n) => <li><a href={n.href} class="block py-3 font-display text-4xl font-semibold" aria-current={path === n.href ? "page" : undefined}>{n.label}</a></li>)}
+    </ul>
+  </nav>
+  <div class="container-x space-y-3 pb-8">
+    <a href={bookHref} class="btn btn-primary w-full">Book your stay</a>
+    {msg && <a href={msg} class="btn btn-ghost-light w-full" rel="noopener" target="_blank"><MessageCircle size={18} /> Message us</a>}
+    <p class="pt-2 text-center text-xs tracking-wide text-white/50">{locationLine}</p>
+  </div>
+</div>
+
+<style>
+  /* Two looks: transparent over a hero image, solid white once scrolled or on plain pages. */
+  #site-header { color: var(--color-deep-900); background: rgb(255 255 255 / 0.92); box-shadow: 0 1px 0 rgb(8 35 63 / 0.08); backdrop-filter: saturate(1.4) blur(14px); }
+  #site-header .header-logo-light { display: none; }
+  #site-header[data-overlay="true"]:not(.is-solid) { color: white; background: transparent; box-shadow: none; backdrop-filter: none; }
+  #site-header[data-overlay="true"]:not(.is-solid) .header-logo-light { display: inline-flex; }
+  #site-header[data-overlay="true"]:not(.is-solid) .header-logo-dark { display: none; }
+  .nav-link:hover { background: rgb(20 177 181 / 0.12); }
+  .nav-link[aria-current="page"]::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 9px; background: var(--color-sun-400); }
+  #site-header[data-overlay="true"]:not(.is-solid) .nav-link:hover { background: rgb(255 255 255 / 0.14); }
+  .menu-btn { border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 25%, transparent); }
+  #mobile-menu.is-open { display: flex; animation: menu-in 0.35s var(--ease-tide); }
+  @keyframes menu-in { from { opacity: 0; transform: translateY(-8px); } }
+</style>
+
+<script>
+  const header = document.getElementById("site-header")!;
+  const onScroll = () => header.classList.toggle("is-solid", window.scrollY > 40);
+  onScroll();
+  window.addEventListener("scroll", onScroll, { passive: true });
+
+  const menu = document.getElementById("mobile-menu")!;
+  const openBtn = document.getElementById("menu-open")!;
+  const closeBtn = document.getElementById("menu-close")!;
+  const setOpen = (open: boolean) => {
+    menu.classList.toggle("is-open", open);
+    openBtn.setAttribute("aria-expanded", String(open));
+    document.documentElement.style.overflow = open ? "hidden" : "";
+    (open ? closeBtn : openBtn).focus();
+  };
+  openBtn.addEventListener("click", () => setOpen(true));
+  closeBtn.addEventListener("click", () => setOpen(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.classList.contains("is-open")) setOpen(false); });
+</script>

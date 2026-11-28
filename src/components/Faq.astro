@@ -1,0 +1,19 @@
+---
+import type { Faq } from "@/config/content";
+import { Plus } from "lucide-react";
+interface Props { items: Faq[] }
+const { items } = Astro.props;
+const ld = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: items.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) };
+---
+<div class="divide-y divide-deep-900/10 border-y border-deep-900/10">
+  {items.map((f) => (
+    <details class="group reveal">
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-6 py-6 text-left text-lg font-semibold text-deep-900 [&::-webkit-details-marker]:hidden">
+        {f.q}
+        <span class="grid size-9 flex-none place-items-center rounded-full border border-deep-900/15 transition group-open:rotate-45 group-open:border-sun-400 group-open:bg-sun-400"><Plus size={18} /></span>
+      </summary>
+      <p class="max-w-2xl pb-6 leading-relaxed text-muted">{f.a}</p>
+    </details>
+  ))}
+</div>
+<script type="application/ld+json" set:html={JSON.stringify(ld)} />

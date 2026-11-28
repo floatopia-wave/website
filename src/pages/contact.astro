@@ -1,0 +1,68 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import ContactForm from "@/components/react/ContactForm";
+import { business, locationLine, messengerLink } from "@/config/business";
+import { seo } from "@/config/seo";
+import { MapPin, Phone, Mail, MessageCircle, ArrowRight, Map } from "lucide-react";
+import { FacebookIcon } from "@/components/react/BrandIcons";
+const c = business.contact;
+const msg = messengerLink();
+const markPlaceholders = import.meta.env.PUBLIC_MARK_TEMP_MEDIA !== "false";
+---
+<BaseLayout title={seo.contact.title} description={seo.contact.description}>
+  <section class="pt-32 pb-24 sm:pt-40">
+    <div class="container-x grid gap-14 lg:grid-cols-12">
+      <div class="lg:col-span-5">
+        <p class="eyebrow">Contact</p>
+        <h1 class="mt-4 text-display font-semibold">Let's plan your day on the water.</h1>
+        <p class="mt-5 text-lg text-muted">Questions about dates, groups or rentals? Send us a message. The fastest way to book is still online.</p>
+
+        <ul class="mt-10 space-y-3">
+          <li class="flex gap-4 rounded-2xl border border-deep-900/10 p-5">
+            <MapPin className="flex-none text-sea-500" />
+            <div><p class="font-bold">Location</p><p class="text-muted">{business.location.address ? `${business.location.address}, ` : ""}{locationLine}</p>
+              {business.location.mapLink && <a href={business.location.mapLink} target="_blank" rel="noopener" class="link-arrow mt-2">Get directions</a>}</div>
+          </li>
+          {msg && (
+            <li><a href={msg} target="_blank" rel="noopener" class="group flex items-center gap-4 rounded-2xl bg-deep-900 p-5 text-white transition hover:bg-deep-700">
+              <MessageCircle className="flex-none text-sun-400" />
+              <div class="flex-1"><p class="font-bold">Message us on Messenger</p><p class="text-sm text-white/70">Usually the quickest way to reach us</p></div>
+              <ArrowRight className="transition group-hover:translate-x-1" />
+            </a></li>
+          )}
+          <li class="flex gap-4 rounded-2xl border border-deep-900/10 p-5">
+            <Phone className="flex-none text-sea-500" />
+            <div><p class="font-bold">Phone</p>{c.phone ? <a href={`tel:${c.phone.replace(/\s/g, "")}`} class="text-muted hover:text-deep-900">{c.phone}</a> : <p class="text-muted italic">Coming soon</p>}</div>
+          </li>
+          <li class="flex gap-4 rounded-2xl border border-deep-900/10 p-5">
+            <Mail className="flex-none text-sea-500" />
+            <div><p class="font-bold">Email</p>{c.email ? <a href={`mailto:${c.email}`} class="text-muted hover:text-deep-900">{c.email}</a> : <p class="text-muted italic">Coming soon</p>}</div>
+          </li>
+          {c.facebookUrl && (
+            <li class="flex gap-4 rounded-2xl border border-deep-900/10 p-5">
+              <FacebookIcon size={24} className="flex-none text-sea-500" />
+              <div><p class="font-bold">Facebook</p><a href={c.facebookUrl} target="_blank" rel="noopener" class="text-muted hover:text-deep-900">Follow our page</a></div>
+            </li>
+          )}
+        </ul>
+        <a href="/booking" class="btn btn-primary mt-8">Check availability <ArrowRight size={18} /></a>
+      </div>
+
+      <div class="space-y-6 lg:col-span-7">
+        <div class="card p-6 sm:p-10">
+          <h2 class="text-title font-semibold">Send a message</h2>
+          <div class="mt-6"><ContactForm client:visible messengerBase={msg} /></div>
+        </div>
+        {business.location.mapEmbedUrl ? (
+          <iframe src={business.location.mapEmbedUrl} title={`Map: ${business.name}, ${locationLine}`} class="aspect-[16/10] w-full rounded-card border-0" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+        ) : markPlaceholders ? (
+          <div class="wave-pattern flex aspect-[16/10] flex-col items-center justify-center gap-3 rounded-card bg-deep-800 p-6 text-center text-white">
+            <Map className="text-sea-300" />
+            <p class="font-display text-lg font-semibold">Google Map placeholder</p>
+            <p class="max-w-sm text-sm text-white/60">Set <code>location.mapEmbedUrl</code> in src/config/business.ts. Hidden on the live site until set.</p>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

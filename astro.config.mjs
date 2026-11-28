@@ -1,0 +1,30 @@
+// @ts-check
+import { defineConfig, envField } from "astro/config";
+import react from "@astrojs/react";
+import sitemap from "@astrojs/sitemap";
+import vercel from "@astrojs/vercel";
+import tailwindcss from "@tailwindcss/vite";
+
+// Content pages are pre-rendered (static HTML). Only /api/* runs on the server,
+// because those endpoints hold the Apps Script secret.
+export default defineConfig({
+  site: process.env.PUBLIC_SITE_URL || "https://www.example.com",
+  output: "static",
+  devToolbar: { enabled: false },
+  adapter: vercel(),
+  integrations: [react(), sitemap({ filter: (page) => !page.includes("/api/") })],
+  vite: { plugins: [tailwindcss()] },
+  env: {
+    schema: {
+      // Server-only secrets. Never prefixed with PUBLIC_, never sent to the browser.
+      APPS_SCRIPT_URL: envField.string({ context: "server", access: "secret", optional: true }),
+      APPS_SCRIPT_SECRET: envField.string({ context: "server", access: "secret", optional: true }),
+      // "mock" serves fake availability and fake booking references for local work and tests.
+      // "live" talks to the real Apps Script. Defaults to mock so nobody books by accident.
+      BOOKING_MODE: envField.enum({ context: "server", access: "secret", values: ["mock", "live"], default: "mock" }),
+      // Optional analytics IDs (modules stay off when empty).
+      PUBLIC_GA_MEASUREMENT_ID: envField.string({ context: "client", access: "public", optional: true }),
+      PUBLIC_META_PIXEL_ID: envField.string({ context: "client", access: "public", optional: true }),
+    },
+  },
+});

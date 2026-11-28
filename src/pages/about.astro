@@ -1,0 +1,67 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHero from "@/components/PageHero.astro";
+import Media from "@/components/Media.astro";
+import SectionHeading from "@/components/SectionHeading.astro";
+import BookingCta from "@/components/BookingCta.astro";
+import { media } from "@/config/media";
+import { aboutContent } from "@/config/content";
+import { business } from "@/config/business";
+import { seo } from "@/config/seo";
+import { Waves, Sun, HeartHandshake } from "lucide-react";
+const markPlaceholders = import.meta.env.PUBLIC_MARK_TEMP_MEDIA !== "false";
+const pillars = [
+  { Icon: Waves, title: "On the water", text: "Floatopia isn't beside the sea. It sits on it, and everything we do starts from there." },
+  { Icon: Sun, title: "Adventure and rest", text: "Ride, paddle and snorkel, or don't. Both are the right way to spend a day here." },
+  { Icon: HeartHandshake, title: "Made for groups", text: "Families, friends, teams. The cottage is built for people who like being together." },
+];
+---
+<BaseLayout title={seo.about.title} description={seo.about.description} overlayHeader>
+  <PageHero short eyebrow="About Floatopia" title="Discover a Different Side of Samal Island." item={media["about.hero"]} />
+
+  <section class="py-24 sm:py-32">
+    <div class="container-x grid items-center gap-14 lg:grid-cols-12 lg:gap-20">
+      <div class="lg:col-span-6">
+        <SectionHeading eyebrow="The idea" title="A small floating world, just off the island." />
+        <div class="reveal mt-6 space-y-5 text-lg leading-relaxed text-muted">
+          <p>Most island trips look at the ocean from the shore. Floatopia Waves takes you out onto it. The cottage floats on the water off {business.location.area}, so the swim, the ride and the view are all right there when you step outside.</p>
+          <p>We bring together two things people love about the islands: the slow, easy feeling of a day with nowhere to be, and the rush of a jetski or the quiet of a paddle board on open water.</p>
+        </div>
+      </div>
+      <div class="reveal lg:col-span-6"><Media item={media["about.story"]} class="rounded-card" sizes="(min-width:1024px) 50vw, 100vw" /></div>
+    </div>
+  </section>
+
+  {(aboutContent.story || markPlaceholders) && (
+    <section class="bg-foam-50 py-24">
+      <div class="container-x max-w-3xl">
+        <SectionHeading eyebrow="Our story" title="How Floatopia began." />
+        {aboutContent.story ? (
+          <div class="reveal mt-6 space-y-5 text-lg leading-relaxed text-muted" set:html={aboutContent.story} />
+        ) : (
+          <div class="reveal mt-8 rounded-card border-2 border-dashed border-deep-900/15 p-8 text-muted">
+            <p class="font-semibold text-deep-900/70">Story placeholder</p>
+            <p class="mt-2 text-sm">Add the real Floatopia story in <code class="rounded bg-white px-1.5 py-0.5 text-xs">src/config/content.ts</code> (aboutContent.story): how it started, who runs it, what makes it special to you. This section is hidden on the live site until it's filled in.</p>
+          </div>
+        )}
+      </div>
+    </section>
+  )}
+
+  <section class="py-24 sm:py-32">
+    <div class="container-x">
+      <SectionHeading eyebrow="What we're about" title="Three things we care about." align="center" />
+      <ul class="mt-14 grid gap-5 md:grid-cols-3">
+        {pillars.map(({ Icon, title, text }, i) => (
+          <li class="card reveal p-8" style={`transition-delay:${i * 90}ms`}>
+            <span class="grid size-12 place-items-center rounded-full bg-sun-400 text-deep-900"><Icon size={22} /></span>
+            <h3 class="mt-6 text-xl font-semibold">{title}</h3>
+            <p class="mt-2 leading-relaxed text-muted">{text}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <BookingCta />
+</BaseLayout>

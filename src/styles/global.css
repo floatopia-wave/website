@@ -1,0 +1,132 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/manrope";
+
+/* ============================================================
+   Floatopia Waves design tokens
+   Deep Ocean (primary) · Turquoise (water) · Sun (CTA) · White · Foam (light aqua)
+   ============================================================ */
+@theme {
+  --color-deep-950: #04182b;
+  --color-deep-900: #08233f;
+  --color-deep-800: #0c3157;
+  --color-deep-700: #134270;
+  --color-deep-600: #1d5a92;
+
+  --color-sea-700: #08767c;
+  --color-sea-600: #0b9198;
+  --color-sea-500: #14b1b5;
+  --color-sea-400: #3fcbc9;
+  --color-sea-300: #84e1dc;
+
+  --color-sun-500: #f7c614;
+  --color-sun-400: #ffd43b;
+  --color-sun-300: #ffe27a;
+
+  --color-foam-50: #f4fbfb;
+  --color-foam-100: #e6f6f5;
+  --color-foam-200: #cdeeec;
+
+  --color-ink: var(--color-deep-900);
+  --color-muted: #4b6278;
+
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --text-hero: clamp(2.9rem, 7.4vw, 6.75rem);
+  --text-hero--line-height: 0.95;
+  --text-display: clamp(2.2rem, 4.6vw, 4rem);
+  --text-display--line-height: 1.02;
+  --text-title: clamp(1.6rem, 2.6vw, 2.25rem);
+  --text-title--line-height: 1.1;
+
+  --radius-card: 1.5rem;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 1px 2px rgb(8 35 63 / 0.06), 0 12px 32px -12px rgb(8 35 63 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(8 35 63 / 0.06), 0 24px 48px -16px rgb(8 35 63 / 0.28);
+
+  --ease-tide: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+  body {
+    @apply bg-white font-sans text-ink antialiased;
+    font-feature-settings: "ss01";
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, h4 { @apply font-display tracking-tight text-balance; font-variation-settings: "wdth" 100; }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--color-sun-400); color: var(--color-deep-900); }
+  :focus-visible { outline: 3px solid var(--color-sun-400); outline-offset: 3px; border-radius: 6px; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+/* Smooth cross-page fades in supporting browsers, no JavaScript. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 260ms; animation-timing-function: var(--ease-tide); }
+
+@layer components {
+  .container-x { @apply mx-auto w-full max-w-[1240px] px-5 sm:px-8; }
+
+  .eyebrow {
+    @apply inline-flex items-center gap-3 text-[0.72rem] font-bold uppercase tracking-[0.22em] text-sea-600;
+  }
+  .eyebrow::before {
+    content: ""; width: 28px; height: 8px; flex: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 8'%3E%3Cpath d='M0 4c3.5 0 3.5-3 7-3s3.5 3 7 3 3.5-3 7-3 3.5 3 7 3' fill='none' stroke='%2314b1b5' stroke-width='1.8'/%3E%3C/svg%3E") no-repeat center / contain;
+  }
+  .eyebrow-light { @apply text-sea-300; }
+  .eyebrow-light::before { filter: brightness(1.4); }
+
+  /* Buttons */
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-pill px-6 text-sm font-extrabold uppercase tracking-[0.08em]
+      transition duration-300 ease-(--ease-tide) select-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary { @apply bg-sun-400 text-deep-900 shadow-[0_8px_24px_-8px_rgb(247_198_20/0.7)] hover:-translate-y-0.5 hover:bg-sun-300 active:translate-y-0; }
+  .btn-ghost-light { @apply border border-white/50 text-white backdrop-blur-[2px] hover:border-white hover:bg-white hover:text-deep-900; }
+  .btn-dark { @apply bg-deep-900 text-white hover:-translate-y-0.5 hover:bg-deep-700; }
+  .btn-outline { @apply border border-deep-900/20 text-deep-900 hover:border-deep-900 hover:bg-deep-900 hover:text-white; }
+  .btn-sm { @apply min-h-10 px-4 text-xs; }
+
+  .link-arrow {
+    @apply inline-flex items-center gap-1.5 text-sm font-bold text-deep-900 underline decoration-sea-400 decoration-2 underline-offset-[6px] transition-colors hover:text-sea-700 hover:decoration-sun-400;
+  }
+
+  /* Cards */
+  .card { @apply rounded-card bg-white shadow-card ring-1 ring-deep-900/5; }
+
+  /* Forms */
+  .field-label { @apply mb-1.5 block text-sm font-bold text-deep-900; }
+  .field-hint { @apply mt-1.5 text-xs text-muted; }
+  .field-error { @apply mt-1.5 text-xs font-semibold text-red-700; }
+  .input {
+    @apply block min-h-12 w-full rounded-xl border border-deep-900/15 bg-white px-4 text-base text-deep-900 placeholder:text-deep-900/35
+      transition focus:border-sea-500 focus:ring-4 focus:ring-sea-400/25 focus:outline-none aria-invalid:border-red-500 aria-invalid:ring-red-200;
+  }
+
+  .tag { @apply inline-flex items-center gap-1.5 rounded-pill bg-foam-100 px-3 py-1 text-xs font-bold text-sea-700; }
+
+  /* Scroll reveal: elements start slightly low and fade in when visible. */
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.9s var(--ease-tide), transform 0.9s var(--ease-tide); }
+  .reveal.is-in { opacity: 1; transform: none; }
+  .no-js .reveal { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; } }
+
+  /* Media placeholder pattern: thin wave lines. */
+  .wave-pattern {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='24' viewBox='0 0 120 24'%3E%3Cpath d='M0 12c15 0 15-8 30-8s15 8 30 8 15-8 30-8 15 8 30 8' fill='none' stroke='white' stroke-opacity='0.09' stroke-width='1.5'/%3E%3C/svg%3E");
+  }
+}
+
+@utility scrollbar-none { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+
+@keyframes scroll-cue { 0% { transform: translateY(-100%); } 60%, 100% { transform: translateY(220%); } }
+@keyframes marquee { to { transform: translateX(-50%); } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes fade-in { from { opacity: 0; transform: translateY(10px); } }

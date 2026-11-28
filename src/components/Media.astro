@@ -1,0 +1,85 @@
+---
+/**
+ * Renders any media slot from src/config/media.ts.
+ * - Images: responsive WebP srcset, lazy by default, fixed aspect ratio (no layout shift).
+ * - Videos: muted looping MP4 with a poster; poster only for reduced-motion users.
+ * - Empty slots: a branded placeholder that names the photo that belongs there.
+ */
+import type { MediaSlot, ImageSlot } from "@/config/media";
+import { ImageIcon, Play } from "lucide-react";
+
+interface Props {
+  item: MediaSlot;
+  /** Fill the parent (parent must be positioned). Ignores aspect. */
+  fill?: boolean;
+  /** Load immediately (hero/LCP image). */
+  priority?: boolean;
+  sizes?: string;
+  class?: string;
+  imgClass?: string;
+  /** Override aspect ratio. */
+  aspect?: string;
+  tone?: "deep" | "sea";
+  /** Gallery: render video as poster + play badge instead of autoplay. */
+  posterOnly?: boolean;
+}
+const { item: slot, fill = false, priority = false, sizes = "100vw", class: cls = "", imgClass = "", aspect, tone = "deep", posterOnly = false } = Astro.props;
+const markTemp = import.meta.env.PUBLIC_MARK_TEMP_MEDIA !== "false";
+const image: ImageSlot = slot.kind === "video" ? slot.poster : slot;
+const ratio = aspect ?? slot.aspect;
+const srcset = (s: string) => [640, 1280, 1920].map((w) => `${s}-${w}.webp ${w}w`).join(", ");
+const wrapStyle = fill ? "" : `aspect-ratio: ${ratio.replace("/", " / ")};`;
+const temporary = slot.temporary || (slot.kind === "video" && slot.poster.temporary);
+const video = slot.kind === "video" && slot.src && !posterOnly ? slot : null;
+---
+<div class:list={["overflow-hidden", fill ? "absolute inset-0" : "relative w-full", cls]} style={wrapStyle} data-media>
+  {image.src ? (
+    <img
+      src={`${image.src}-1280.webp`}
+      srcset={srcset(image.src)}
+      sizes={sizes}
+      alt={slot.alt || image.alt}
+      loading={priority ? "eager" : "lazy"}
+      fetchpriority={priority ? "high" : "auto"}
+      decoding={priority ? "sync" : "async"}
+      class:list={["absolute inset-0 h-full w-full object-cover", imgClass]}
+      style={image.focus ? `object-position: ${image.focus}` : undefined}
+    />
+  ) : (
+    <div
+      class:list={["wave-pattern absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center", tone === "deep" ? "bg-deep-800" : "bg-sea-700"]}
+      role="img"
+      aria-label={slot.alt || image.alt}
+    >
+      <span class="grid size-11 place-items-center rounded-full border border-white/25 text-white/80">
+        {slot.kind === "video" ? <Play size={18} /> : <ImageIcon size={18} />}
+      </span>
+      <span class="max-w-[22ch] font-display text-base font-semibold text-white/90">{slot.brief}</span>
+      <span class="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-white/45">{slot.kind === "video" ? "Video placeholder" : "Photo placeholder"}</span>
+    </div>
+  )}
+  {video && (
+    <video
+      class="absolute inset-0 h-full w-full object-cover"
+      src={video.src}
+      poster={image.src ? `${image.src}-1280.webp` : undefined}
+      muted
+      loop
+      playsinline
+      autoplay
+      preload="metadata"
+      aria-label={video.alt}
+      data-autoplay
+    ></video>
+  )}
+  {slot.kind === "video" && posterOnly && image.src && (
+    <span class="pointer-events-none absolute inset-0 grid place-items-center">
+      <span class="grid size-14 place-items-center rounded-full bg-white/90 text-deep-900 shadow-lift"><Play size={20} fill="currentColor" /></span>
+    </span>
+  )}
+  {markTemp && temporary && image.src && (
+    <span class:list={["pointer-events-none absolute z-10 rounded-full bg-deep-950/70 px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-[0.16em] text-sun-300 backdrop-blur", fill ? "right-[9%] bottom-[9%]" : "top-3 left-3"]}>
+      Temporary photo
+    </span>
+  )}
+</div>

@@ -1,0 +1,115 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHero from "@/components/PageHero.astro";
+import Media from "@/components/Media.astro";
+import SectionHeading from "@/components/SectionHeading.astro";
+import Faq from "@/components/Faq.astro";
+import BookingCta from "@/components/BookingCta.astro";
+import GuestEstimator from "@/components/react/GuestEstimator";
+import { media } from "@/config/media";
+import { cottage, deposit, peso } from "@/config/pricing";
+import { cottageContent, cottageFaq } from "@/config/content";
+import { seo } from "@/config/seo";
+import { ArrowRight, Clock, Users, UserPlus, Moon, Info } from "lucide-react";
+
+const markPlaceholders = import.meta.env.PUBLIC_MARK_TEMP_MEDIA !== "false";
+const pending = [
+  { title: "What's on the cottage", items: cottageContent.amenities },
+  { title: "Sleeping arrangements", items: cottageContent.sleeping ? [cottageContent.sleeping] : [] },
+  { title: "Getting there", items: cottageContent.gettingThere ? [cottageContent.gettingThere] : [] },
+  { title: "What to bring", items: cottageContent.whatToBring },
+  { title: "House rules", items: cottageContent.houseRules },
+];
+const facts = [
+  { Icon: Moon, label: "Booking", value: cottage.bookingModel },
+  { Icon: Clock, label: "Check-in", value: cottage.checkIn },
+  { Icon: Clock, label: "Check-out", value: `${cottage.checkOut}, next day` },
+  { Icon: Users, label: "Included guests", value: `Up to ${cottage.includedGuests}` },
+  { Icon: UserPlus, label: "Additional guests", value: `${peso(cottage.extraGuestFee)} each, subject to confirmation` },
+];
+const offerLd = { "@context": "https://schema.org", "@type": "Offer", name: cottage.name, price: cottage.rate, priceCurrency: "PHP", url: "/booking", eligibleQuantity: { "@type": "QuantitativeValue", maxValue: cottage.includedGuests, unitText: "guests" } };
+---
+<BaseLayout title={seo.cottage.title} description={seo.cottage.description} overlayHeader jsonLd={[offerLd]}>
+  <PageHero eyebrow="The Floating Cottage" title="Your own floating<br/> world for the night." intro={`An overnight stay on the water off Samal Island, for up to ${cottage.includedGuests} guests.`} item={media["cottage.hero"]}>
+    <div class="mt-8 flex flex-wrap gap-3">
+      <span class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur">{peso(cottage.rate)} / night</span>
+      <span class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur">{cottage.checkIn} → {cottage.checkOut}</span>
+      <span class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur">{cottage.includedGuests} guests included</span>
+    </div>
+  </PageHero>
+
+  <!-- Overview + booking card -->
+  <section class="py-24 sm:py-28">
+    <div class="container-x grid gap-14 lg:grid-cols-12">
+      <div class="lg:col-span-7">
+        <SectionHeading eyebrow="Overview" title="Sleep on the sea, not beside it." />
+        <div class="reveal mt-6 space-y-5 text-lg leading-relaxed text-muted">
+          <p>The Floatopia Waves cottage sits out on the water, so the sea isn't the view, it's the neighborhood. You check in at {cottage.checkIn}, have the cottage for the evening and the night, and check out at {cottage.checkOut} the next morning.</p>
+          <p>It's built for groups. One rate covers up to {cottage.includedGuests} guests, which makes it an easy pick for family reunions, barkada trips, team outings and birthdays. Add jetski rides, paddle boards or snorkel gear to turn the stay into a full ocean day.</p>
+        </div>
+        <ul class="reveal mt-10 grid gap-3 sm:grid-cols-2">
+          {facts.map(({ Icon, label, value }) => (
+            <li class="flex items-start gap-4 rounded-2xl border border-deep-900/10 p-5">
+              <span class="grid size-10 flex-none place-items-center rounded-full bg-foam-100 text-sea-600"><Icon size={18} /></span>
+              <span><span class="block text-xs font-bold uppercase tracking-[0.16em] text-muted">{label}</span><span class="mt-0.5 block font-semibold text-deep-900">{value}</span></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <aside class="lg:col-span-5">
+        <div class="card reveal p-7 sm:p-8 lg:sticky lg:top-28">
+          <p class="eyebrow">Pricing</p>
+          <p class="mt-4 font-display text-5xl font-bold">{peso(cottage.rate)}<span class="ml-2 align-middle text-base font-semibold text-muted">per night</span></p>
+          <p class="mt-2 text-muted">Includes up to {cottage.includedGuests} guests. {peso(cottage.extraGuestFee)} per additional guest.</p>
+          <div class="mt-6"><GuestEstimator client:visible rate={cottage.rate} included={cottage.includedGuests} fee={cottage.extraGuestFee} max={cottage.maxGuests} /></div>
+          <p class="mt-5 flex gap-2 text-sm text-muted"><Info size={16} className="mt-0.5 flex-none text-sea-500" /> A {peso(deposit.amount)} deposit reserves your date. Rentals are optional and added separately.</p>
+          <a href="/booking" class="btn btn-primary mt-6 w-full">Check availability <ArrowRight size={18} /></a>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Detail images -->
+  <section class="pb-24">
+    <div class="container-x grid gap-4 sm:grid-cols-3">
+      {(["cottage.detail1", "cottage.detail2", "cottage.detail3"] as const).map((k, i) => (
+        <div class="reveal" style={`transition-delay:${i * 90}ms`}>
+          <Media item={media[k]} class="rounded-card" sizes="(min-width:640px) 33vw, 100vw" tone={i % 2 ? "sea" : "deep"} />
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <!-- Owner-supplied details -->
+  {(pending.some((p) => p.items.length) || markPlaceholders) && (
+    <section class="bg-foam-50 py-24">
+      <div class="container-x">
+        <SectionHeading eyebrow="Good to know" title="Before you arrive." />
+        <div class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {pending.map((p) => p.items.length ? (
+            <div class="card reveal p-7">
+              <h3 class="text-xl font-semibold">{p.title}</h3>
+              <ul class="mt-4 space-y-2 text-muted">{p.items.map((i) => <li class="flex gap-2"><span class="mt-2 size-1.5 flex-none rounded-full bg-sea-400"></span>{i}</li>)}</ul>
+            </div>
+          ) : markPlaceholders ? (
+            <div class="reveal rounded-card border-2 border-dashed border-deep-900/15 p-7">
+              <h3 class="text-xl font-semibold text-deep-900/60">{p.title}</h3>
+              <p class="mt-3 text-sm text-muted">Content placeholder. Add this in <code class="rounded bg-white px-1.5 py-0.5 text-xs">src/config/content.ts</code>. Hidden on the live site until filled in.</p>
+            </div>
+          ) : null)}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- FAQ -->
+  <section class="py-24 sm:py-28">
+    <div class="container-x grid gap-12 lg:grid-cols-12">
+      <div class="lg:col-span-4"><SectionHeading eyebrow="FAQ" title="Questions, answered." /></div>
+      <div class="lg:col-span-8"><Faq items={cottageFaq} /></div>
+    </div>
+  </section>
+
+  <BookingCta title="Your night on the water is waiting." text="Check which dates are open and reserve with a deposit in a few minutes." />
+</BaseLayout>
