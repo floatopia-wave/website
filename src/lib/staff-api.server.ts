@@ -44,7 +44,7 @@ export async function listBookings(s: Session): Promise<ApiResult<BookingsRespon
   return staffCall("staffListBookings", auth(s), 40_000);
 }
 
-export async function updateBooking(s: Session, u: BookingUpdate): Promise<ApiResult<{ booking: StaffBooking }>> {
+export async function updateBooking(s: Session, u: BookingUpdate): Promise<ApiResult<{ booking: StaffBooking; receipt?: string; receiptError?: string }>> {
   if (isMock()) return mock.update(s, u);
   return staffCall("staffUpdateBooking", { ...auth(s), ...u });
 }
@@ -67,6 +67,15 @@ export async function unblockDate(s: Session, date: string): Promise<ApiResult<o
 export async function activityLog(s: Session): Promise<ApiResult<{ entries: LogEntry[] }>> {
   if (isMock()) return s.role === "Owner" ? { ok: true, data: { entries: mock.log } } : { ok: false, status: 403, error: "Owner access required.", code: "forbidden" };
   return staffCall("staffActivityLog", { ...auth(s), limit: 300 });
+}
+
+export async function receipt(s: Session, reference: string): Promise<ApiResult<{ mimeType: string; name: string; base64: string }>> {
+  if (isMock()) {
+    // Smallest valid one-page PDF, so the demo download opens.
+    const pdf = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 120]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj 4 0 obj<</Length 52>>stream\nBT /F1 14 Tf 20 60 Td (Sample receipt " + reference.slice(0, 20) + ") Tj ET\nendstream endobj 5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj trailer<</Root 1 0 R>>\n%%EOF";
+    return { ok: true, data: { mimeType: "application/pdf", name: `Receipt ${reference}.pdf`, base64: Buffer.from(pdf).toString("base64") } };
+  }
+  return staffCall("staffGetReceipt", { ...auth(s), reference }, 60_000);
 }
 
 export async function proof(s: Session, reference: string): Promise<ApiResult<{ mimeType: string; name: string; base64: string }>> {
@@ -164,10 +173,12 @@ const mock = (() => {
       }
       if (u.paymentStatus !== undefined) b.paymentStatus = u.paymentStatus;
       if (u.notes !== undefined) b.staffNotes = u.notes.slice(0, 2000);
+      const approved = u.status === "Confirmed" && u.expectedStatus === PENDING;
+      if (approved) b.hasReceipt = true;
       b.reviewedBy = s.name || s.email;
       b.reviewedAt = new Date().toISOString();
       note("staffUpdate", b.reference, b.status.toLowerCase(), `by ${b.reviewedBy}`);
-      return { ok: true, data: { booking: structuredClone(b) } };
+      return { ok: true, data: { booking: structuredClone(b), ...(approved ? { receipt: "created" } : {}) } };
     },
     calendar(): CalendarResponse {
       const website: Record<string, number> = {};

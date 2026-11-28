@@ -37,6 +37,7 @@ export type StaffBooking = {
   /** "calendar" = read-only row from the existing Floatopia Waves Calendar sheet. */
   origin?: "website" | "calendar";
   legacyRow?: number;
+  hasReceipt?: boolean;
 };
 
 export type StaffSettings = { cottages: number; startTime: string; endTime: string; timezone: string; today: string };

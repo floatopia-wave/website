@@ -25,6 +25,10 @@
  *                        Approve / Reject. Without it the buttons answer "Not authorized".
  *   WEB_APP_URL          optional. This script's /exec URL, used by setupTelegramButtons().
  *   TELEGRAM_WEBHOOK_SECRET  set automatically by setupTelegramButtons().
+ *   RECEIPT_FOLDER_ID    optional. Drive folder for PDF receipts. Created on the first approval if blank.
+ *
+ * Receipts: approving a deposit (Telegram button or staff page) creates a PDF receipt, saves it in the
+ * receipts folder, writes its link in the Bookings "Receipt" column and sends the PDF to the Telegram group.
  *
  * Approve / Reject buttons need a bot of their own: a Telegram bot sends button taps to one
  * webhook only, and the existing script owns the existing bot's webhook. Use a second bot
@@ -60,9 +64,10 @@ const WB = {
     'Name', 'Mobile', 'Email', 'Facebook', 'Guests',
     'Cottage Rate', 'Rentals', 'Rentals Total', 'Total', 'Deposit Due', 'Amount Sent', 'Balance',
     'Payment Method', 'Payment Reference', 'Payment Date', 'Proof File', 'Source', 'UTM', 'Staff Notes',
-    'Reviewed By', 'Reviewed At', 'Extra Guests', 'Extra Guests Total',
+    'Reviewed By', 'Reviewed At', 'Extra Guests', 'Extra Guests Total', 'Receipt',
   ],
-  COL: { STATUS: 5, PAYMENT_STATUS: 6, STAFF_NOTES: 25, REVIEWED_BY: 26, REVIEWED_AT: 27 },
+  COL: { STATUS: 5, PAYMENT_STATUS: 6, STAFF_NOTES: 25, REVIEWED_BY: 26, REVIEWED_AT: 27, RECEIPT: 30 },
+  RECEIPT_FOLDER_NAME: 'Floatopia Website Receipts',
   ITEM_HEADERS: ['Reference', 'Booking Date', 'Rental ID', 'Rental Name', 'Qty', 'Unit Price', 'Amount'],
   BLOCKED_HEADERS: ['Date', 'Cottages Blocked', 'Reason'],
   LOG_HEADERS: ['Timestamp', 'Action', 'Submission ID', 'Reference', 'Result', 'Detail'],
@@ -117,6 +122,7 @@ function doPost(e) {
       case 'staffUpdateBooking':
       case 'staffCalendar':
       case 'staffGetProof':
+      case 'staffGetReceipt':
       case 'staffBlockDate':
       case 'staffUnblockDate':
       case 'staffActivityLog':
@@ -500,6 +506,10 @@ function handleTelegramCallback_(cq) {
   if (r.success || r.alreadyReviewed) {
     tgSetKeyboard_(chatId, messageId, { inline_keyboard: [] });
     if (r.success) tgSend_(chatId, (action === 'APPROVE' ? '✅ ' : '❌ ') + r.message, messageId);
+    if (r.success && action === 'APPROVE') {
+      const rc = afterApproval_(reference, chatId, messageId);
+      if (!rc.success) tgSend_(chatId, '⚠️ ' + reference + ': receipt could not be made. ' + rc.error, messageId);
+    }
   }
 }
 
@@ -591,10 +601,131 @@ function changeBooking_(reference, ch, who, logAction) {
     updated[WB.COL.STAFF_NOTES - 1] = notes;
     updated[WB.COL.REVIEWED_BY - 1] = who;
     updated[WB.COL.REVIEWED_AT - 1] = now;
-    return { success: true, booking: bookingFromRow_(updated, cfg.timezone) };
+    return { success: true, booking: bookingFromRow_(updated, cfg.timezone), approved: current.toLowerCase() === 'pending payment verification' && status === 'Confirmed' };
   } finally {
     lock.releaseLock();
   }
+}
+
+// ---------------------------------------------------------------- receipts
+
+/**
+ * Creates (once) the PDF receipt for a confirmed booking, saves it to Drive and records its link.
+ * Returns { success, file, url, created } or a fail_. Safe to call again: an existing receipt is reused.
+ */
+function ensureReceipt_(reference) {
+  const cfg = readConfig_();
+  const sheet = ss_().getSheetByName(WB.TABS.BOOKINGS);
+  const rows = sheetRows_(sheet, 2);
+  let idx = -1;
+  for (let i = 0; i < rows.length; i++) if (String(rows[i][0]) === reference) { idx = i; break; }
+  if (idx < 0) return fail_(reference + ' not found.', 'not_found');
+  const r = rows[idx];
+  const status = String(r[WB.COL.STATUS - 1]).trim().toLowerCase();
+  if (['confirmed', 'upcoming', 'checked in', 'completed'].indexOf(status) < 0) return fail_('A receipt is made once the deposit is approved.', 'invalid');
+  const existing = String(r[WB.COL.RECEIPT - 1] || '').match(/[-\w]{25,}/);
+  if (existing) {
+    try { const f = DriveApp.getFileById(existing[0]); return { success: true, file: f, url: f.getUrl(), created: false }; }
+    catch (err) { console.error('receipt missing, recreating: ' + err); }
+  }
+  const b = bookingFromRow_(r, cfg.timezone);
+  const items = sheetRows_(ss_().getSheetByName(WB.TABS.ITEMS), 2)
+    .filter(function (x) { return String(x[0]) === reference; })
+    .map(function (x) { return { name: String(x[3]), qty: Number(x[4]) || 0, unitPrice: Number(x[5]) || 0, amount: Number(x[6]) || 0 }; });
+  const pdf = Utilities.newBlob(receiptHtml_(b, items, cfg), 'text/html', reference + '.html').getAs('application/pdf');
+  pdf.setName('Receipt ' + reference + ' - ' + String(b.name).replace(/[^\w .-]+/g, '').slice(0, 40) + '.pdf');
+  const file = receiptFolder_().createFile(pdf);
+  file.setDescription('Floatopia Waves receipt ' + reference + ' · ' + b.date + ' · ' + b.name);
+  // Write the link under the lock so it can't race a status change on the same row.
+  const lock = LockService.getScriptLock();
+  if (lock.tryLock(20000)) {
+    try { sheet.getRange(idx + 2, WB.COL.RECEIPT).setValue(file.getUrl()); SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
+  }
+  log_('receipt', String(r[1]), reference, 'created', file.getUrl());
+  return { success: true, file: file, url: file.getUrl(), created: true };
+}
+
+function receiptFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('RECEIPT_FOLDER_ID');
+  if (id) return DriveApp.getFolderById(id);
+  const it = DriveApp.getFoldersByName(WB.RECEIPT_FOLDER_NAME);
+  const folder = it.hasNext() ? it.next() : DriveApp.createFolder(WB.RECEIPT_FOLDER_NAME);
+  props.setProperty('RECEIPT_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+/** Simple inline-styled HTML; Apps Script's PDF converter ignores most modern CSS. */
+function receiptHtml_(b, items, cfg) {
+  const esc = function (v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  const peso = function (v) { return v == null || v === '' ? '—' : 'PHP ' + Number(v).toLocaleString('en-US'); };
+  const long = function (ymd) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return esc(ymd);
+    return Utilities.formatDate(new Date(ymd + 'T12:00:00Z'), 'UTC', 'EEEE, MMMM d, yyyy');
+  };
+  const row = function (k, v, bold) {
+    return '<tr><td style="padding:6px 0;color:#4b6278;">' + esc(k) + '</td><td style="padding:6px 0;text-align:right;' + (bold ? 'font-weight:bold;' : '') + '">' + v + '</td></tr>';
+  };
+  const lines = [row('Floating cottage, day use (up to ' + cfg.includedGuests + ' guests)', peso(b.cottageRate))];
+  if (b.extraGuests) lines.push(row('Extra guests × ' + b.extraGuests, peso(b.extraGuestsTotal)));
+  items.forEach(function (i) { lines.push(row(i.name + ' × ' + i.qty, peso(i.amount))); });
+  const issued = Utilities.formatDate(new Date(), cfg.timezone, 'MMMM d, yyyy h:mm a');
+  return '<html><body style="font-family:Arial,Helvetica,sans-serif;color:#08233f;font-size:12px;margin:28px;">' +
+    '<table style="width:100%;border-collapse:collapse;"><tr>' +
+    '<td><div style="font-size:24px;font-weight:bold;">Floatopia Waves</div><div style="color:#0b9198;">Floating cottages · Samal Island</div>' +
+    '<div style="color:#4b6278;">www.floatopia-wave.online</div></td>' +
+    '<td style="text-align:right;vertical-align:top;"><div style="font-size:18px;font-weight:bold;">BOOKING RECEIPT</div>' +
+    '<div style="font-family:Courier,monospace;">' + esc(b.reference) + '</div><div style="color:#4b6278;">Issued ' + esc(issued) + '</div></td>' +
+    '</tr></table>' +
+    '<div style="margin:18px 0;padding:10px 14px;background:#e6f6f5;border:1px solid #84e1dc;font-weight:bold;">Deposit received. Your date is confirmed.</div>' +
+    '<table style="width:100%;border-collapse:collapse;margin-bottom:14px;">' +
+    row('Guest', esc(b.name), true) + row('Mobile', esc(b.mobile)) + (b.email ? row('Email', esc(b.email)) : '') +
+    row('Date', long(b.date), true) + row('Time', esc(cfg.startTime) + ' to ' + esc(cfg.endTime)) + row('Guests', esc(b.guests)) +
+    '</table>' +
+    '<div style="font-weight:bold;border-bottom:2px solid #08233f;padding-bottom:4px;">Charges</div>' +
+    '<table style="width:100%;border-collapse:collapse;">' + lines.join('') +
+    '<tr><td colspan="2" style="border-top:1px solid #ebdcc0;"></td></tr>' +
+    row('Total', peso(b.total), true) +
+    row('Paid (' + esc(b.paymentMethod) + (b.paymentReference ? ', ref ' + esc(b.paymentReference) : '') + ')', peso(b.amountSent)) +
+    row('Balance to pay on the day', peso(b.balance), true) +
+    '</table>' +
+    (cfg.depositPolicy ? '<p style="margin-top:18px;color:#4b6278;">' + esc(cfg.depositPolicy) + '</p>' : '') +
+    '<p style="color:#4b6278;">Please show this receipt at the dock. Verified by ' + esc(b.reviewedBy || 'Floatopia Waves staff') + '.</p>' +
+    '<p style="margin-top:24px;color:#4b6278;font-size:10px;">This is an acknowledgement of payment for your booking, not an official BIR receipt.</p>' +
+    '</body></html>';
+}
+
+/** After an approval: make the receipt and post the PDF to the Telegram group (as a reply when replyTo is given). */
+function afterApproval_(reference, chatId, replyTo) {
+  try {
+    const r = ensureReceipt_(reference);
+    if (!r.success) { log_('receipt', '', reference, 'error', r.error); return r; }
+    const props = PropertiesService.getScriptProperties();
+    const chat = chatId || props.getProperty('TELEGRAM_CHAT_ID');
+    if (chat && props.getProperty('TELEGRAM_BOT_TOKEN') && readConfig_().telegramEnabled) {
+      tgSendDocument_(chat, r.file.getBlob(), '🧾 Receipt ' + reference, replyTo);
+    }
+    return { success: true, url: r.url };
+  } catch (err) {
+    console.error('receipt ' + reference + ': ' + (err && err.stack || err));
+    log_('receipt', '', reference, 'error', String(err && err.message || err));
+    return fail_('The booking was approved, but the receipt could not be made. Open the booking and tap Receipt to try again.', 'receipt_failed');
+  }
+}
+
+function tgSendDocument_(chatId, blob, caption, replyTo) {
+  const token = PropertiesService.getScriptProperties().getProperty('TELEGRAM_BOT_TOKEN');
+  if (!token) return null;
+  const payload = { chat_id: String(chatId), caption: caption, document: blob };
+  if (replyTo) payload.reply_to_message_id = String(replyTo);
+  return UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendDocument', { method: 'post', payload: payload, muteHttpExceptions: true });
+}
+
+/** Editor helper: make (or resend) a receipt by reference, e.g. for a booking approved before receipts existed. */
+function makeReceiptFor(reference) {
+  const ref = String(reference || '').trim();
+  if (!ref) throw new Error('Run makeReceiptFor from the staff page instead, or call makeReceiptFor("FWW-...") from another function.');
+  console.log(JSON.stringify(afterApproval_(ref, null, null)));
 }
 
 // ---------------------------------------------------------------- staff dashboard
@@ -616,12 +747,27 @@ function staffAction_(body) {
     case 'staffUpdateBooking': {
       const reference = String(body.reference || '');
       if (!/^FWW-[A-Z0-9-]{4,30}$/.test(reference)) return fail_('Invalid reference.', 'invalid');
-      return changeBooking_(reference, {
+      const r = changeBooking_(reference, {
         expectedStatus: body.expectedStatus == null ? '' : String(body.expectedStatus),
         status: body.status == null ? null : String(body.status),
         paymentStatus: body.paymentStatus == null ? null : String(body.paymentStatus),
         notes: body.notes == null ? null : String(body.notes),
       }, who, 'staffUpdate');
+      if (r.success && r.approved) {
+        const rc = afterApproval_(reference, null, null);
+        r.receipt = rc.success ? 'created' : 'failed';
+        if (rc.success) r.booking.hasReceipt = true;
+        else r.receiptError = rc.error;
+      }
+      delete r.approved;
+      return r;
+    }
+    case 'staffGetReceipt': {
+      const reference = String(body.reference || '');
+      if (!/^FWW-[A-Z0-9-]{4,30}$/.test(reference)) return fail_('Invalid reference.', 'invalid');
+      const rc = ensureReceipt_(reference);
+      if (!rc.success) return rc;
+      return { success: true, mimeType: 'application/pdf', name: rc.file.getName(), base64: Utilities.base64Encode(rc.file.getBlob().getBytes()) };
     }
     case 'staffCalendar': return staffCalendar_();
     case 'staffGetProof': return staffGetProof_(String(body.reference || ''), who);
@@ -759,6 +905,7 @@ function bookingFromRow_(r, tz) {
     paymentMethod: String(v(18)), paymentReference: String(v(19)).replace(/^'/, ''), paymentDate: dateKey_(v(20), tz) || String(v(20)),
     hasProof: /drive\.google\.com|docs\.google\.com/.test(String(v(21))), source: String(v(22)), staffNotes: String(v(24)),
     reviewedBy: String(v(25)), reviewedAt: iso(26), extraGuests: n(27), extraGuestsTotal: n(28),
+    hasReceipt: /drive\.google\.com|docs\.google\.com/.test(String(v(29))),
   };
 }
 

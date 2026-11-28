@@ -44,6 +44,21 @@ export async function fetchProof(reference: string): Promise<{ url: string; type
   return { url: URL.createObjectURL(blob), type: blob.type };
 }
 
+export async function downloadReceipt(reference: string) {
+  const res = await fetch(`/api/staff/receipt?ref=${encodeURIComponent(reference)}`, { headers: { "X-Staff": "1" }, credentials: "same-origin", cache: "no-store" });
+  if (!res.ok) {
+    let msg = "Couldn't get the receipt.";
+    try { const j = await res.json(); if (typeof j.error === "string") msg = j.error; } catch { /* ignore */ }
+    throw new ApiError(msg, res.status);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: `Receipt-${reference}.pdf` });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
 export const peso = (n: number | null | undefined) => (n == null ? "—" : "₱" + Math.round(n).toLocaleString("en-PH"));
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

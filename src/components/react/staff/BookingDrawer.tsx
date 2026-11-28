@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Check, ExternalLink, FileImage, Phone, X as XIcon } from "lucide-react";
+import { Check, ExternalLink, FileImage, Phone, Receipt, X as XIcon } from "lucide-react";
 import { fromCalendar, isBlocking, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
-import { api, ApiError, fetchProof, fmtDate, fmtDateTime, peso, safeFacebook, telLink } from "./lib";
+import { api, ApiError, downloadReceipt, fetchProof, fmtDate, fmtDateTime, peso, safeFacebook, telLink } from "./lib";
 import { Alert, Button, CalendarTag, Drawer, Field, inputCls, PayBadge, Spinner, StatusBadge } from "./ui";
 
 type Props = { booking: StaffBooking; data: BookingsResponse; onClose: () => void; onChanged: (b: StaffBooking) => void; onReload: () => Promise<void> };
@@ -57,9 +57,10 @@ function WebsiteBooking({ booking: b, data, onClose, onChanged, onReload }: Prop
   async function save(change: { status?: string; paymentStatus?: string; notes?: string }, label: string) {
     setBusy(label); setError(""); setSaved("");
     try {
-      const r = await api<{ booking: StaffBooking; unchanged?: boolean }>("/api/staff/bookings", { method: "POST", body: { reference: b.reference, expectedStatus: b.status, ...change } });
+      const r = await api<{ booking: StaffBooking; unchanged?: boolean; receipt?: string; receiptError?: string }>("/api/staff/bookings", { method: "POST", body: { reference: b.reference, expectedStatus: b.status, ...change } });
       onChanged({ ...r.booking, items: b.items });
-      setSaved(r.unchanged ? "Nothing to change." : "Saved.");
+      if (r.receiptError) setError(r.receiptError);
+      setSaved(r.unchanged ? "Nothing to change." : r.receipt === "created" ? "Approved. The PDF receipt was saved to Drive and sent to the Telegram group." : "Saved.");
       setConfirmReject(false);
     } catch (err) {
       const e = err as ApiError;
@@ -87,6 +88,11 @@ function WebsiteBooking({ booking: b, data, onClose, onChanged, onReload }: Prop
     try { setProof(await fetchProof(b.reference)); } catch (err) { setProofErr((err as Error).message); } finally { setBusy(null); }
   };
 
+  const canReceipt = ["confirmed", "upcoming", "checked in", "completed"].includes(b.status.toLowerCase());
+  const getReceipt = async () => {
+    setBusy("receipt"); setError("");
+    try { await downloadReceipt(b.reference); if (!b.hasReceipt) onChanged({ ...b, hasReceipt: true }); } catch (err) { setError((err as Error).message); } finally { setBusy(null); }
+  };
   const fb = safeFacebook(b.facebook);
   const pending = b.status === PENDING;
 
@@ -149,6 +155,11 @@ function WebsiteBooking({ booking: b, data, onClose, onChanged, onReload }: Prop
             <dt className="text-muted">Paid on</dt><dd>{b.paymentDate ? fmtDate(b.paymentDate) : "—"}</dd>
             {b.reviewedBy && <><dt className="text-muted">Reviewed</dt><dd>{b.reviewedBy}{b.reviewedAt ? ` · ${fmtDateTime(b.reviewedAt)}` : ""}</dd></>}
           </dl>
+          {canReceipt && (
+            <div className="mt-3">
+              <Button kind="outline" small onClick={() => void getReceipt()} disabled={busy === "receipt"}>{busy === "receipt" ? <Spinner /> : <Receipt size={16} />} {b.hasReceipt ? "Download receipt (PDF)" : "Make receipt (PDF)"}</Button>
+            </div>
+          )}
           {b.hasProof && (
             <div className="mt-3">
               {!proof ? (
