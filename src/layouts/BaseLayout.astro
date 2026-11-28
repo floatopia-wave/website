@@ -19,7 +19,7 @@ interface Props {
   noindex?: boolean;
 }
 const { title, description, image = defaultOgImage, overlayHeader = false, hideBookingBar = false, jsonLd = [], noindex = false } = Astro.props;
-const site = Astro.site ?? new URL("https://www.example.com");
+const site = Astro.site ?? new URL("https://www.floatopia-wave.online");
 const canonical = new URL(Astro.url.pathname, site).toString();
 const ogImage = new URL(image, site).toString();
 const ld = [businessJsonLd(site.toString()), ...jsonLd];

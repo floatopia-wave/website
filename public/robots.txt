@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: /sitemap-index.xml
+Sitemap: https://www.floatopia-wave.online/sitemap-index.xml

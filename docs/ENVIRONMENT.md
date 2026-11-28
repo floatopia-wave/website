@@ -4,7 +4,7 @@ Set these in `.env` locally and in your host's dashboard (Vercel → Project →
 
 | Name | Where it's used | Secret? | Example / default |
 | --- | --- | --- | --- |
-| `PUBLIC_SITE_URL` | Canonical URLs, sitemap, social previews | No | `https://www.floatopiawaves.com` (your real domain) |
+| `PUBLIC_SITE_URL` | Canonical URLs, sitemap, social previews | No | `https://www.floatopia-wave.online` (default) |
 | `BOOKING_MODE` | `mock` = sample availability, fake `TEST-…` refs, no backend calls; `dryrun` = real backend and availability, nothing saved/uploaded/sent (`DRYRUN-…` refs); `live` = real bookings | Server only | `mock` (default) |
 | `APPS_SCRIPT_URL` | The NEW website backend's web app URL ending in `/exec` (not the existing script) | **Yes, server only** | — |
 | `APPS_SCRIPT_SECRET` | Same value as the `WEBSITE_API_SECRET` script property on the new backend | **Yes, server only** | — |

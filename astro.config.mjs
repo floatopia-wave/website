@@ -8,7 +8,7 @@ import tailwindcss from "@tailwindcss/vite";
 // Content pages are pre-rendered (static HTML). Only /api/* runs on the server,
 // because those endpoints hold the website backend's secret.
 export default defineConfig({
-  site: process.env.PUBLIC_SITE_URL || "https://www.example.com",
+  site: process.env.PUBLIC_SITE_URL || "https://www.floatopia-wave.online",
   output: "static",
   devToolbar: { enabled: false },
   adapter: vercel(),
