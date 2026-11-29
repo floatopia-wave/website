@@ -1,0 +1,32 @@
+# Builds the Floatopia Staff Android app (android/) as an UNSIGNED release APK.
+# The APK is then signed with the owner's private key outside GitHub (the key is never in this repo).
+name: Android staff app
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["android/**", ".github/workflows/android-app.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: Build unsigned release APK
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+      - name: Publish unsigned APK as a pre-release download
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk floatopia-staff-unsigned.apk
+          TAG="staff-app-unsigned-${GITHUB_SHA::7}"
+          gh release create "$TAG" floatopia-staff-unsigned.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Staff app build ${GITHUB_SHA::7} (unsigned, not for install)" \
+            --notes "Unsigned build of android/. It must be signed with the owner's key before it can be installed."
