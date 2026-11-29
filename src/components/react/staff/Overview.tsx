@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { expected, fromCalendar, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
 import { addDays, fmtDate, peso } from "./lib";
-import { CalendarTag, Card, Kpi, StatusBadge } from "./ui";
+import { CalendarTag, Card, Kpi, NotePreview, StatusBadge } from "./ui";
 
 export function BookingRow({ b, onOpen, showDate = true }: { b: StaffBooking; onOpen: (ref: string) => void; showDate?: boolean }) {
   return (
@@ -15,6 +15,7 @@ export function BookingRow({ b, onOpen, showDate = true }: { b: StaffBooking; on
         <div className="mt-0.5 text-sm text-muted">
           {showDate && <>{fmtDate(b.date)} · </>}{b.guests != null ? `${b.guests} guests · ` : ""}{peso(b.total)}{b.balance ? ` · ${peso(b.balance)} due` : ""}
         </div>
+        <NotePreview note={b.staffNotes} />
       </div>
       <ChevronRight size={18} className="shrink-0 text-muted" />
     </button>

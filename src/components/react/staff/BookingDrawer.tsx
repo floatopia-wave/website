@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, ExternalLink, FileImage, Phone, Receipt, X as XIcon } from "lucide-react";
+import { Check, ExternalLink, FileImage, Phone, Receipt, StickyNote, X as XIcon } from "lucide-react";
 import { fromCalendar, isBlocking, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
 import { api, ApiError, downloadReceipt, fetchProof, fmtDate, fmtDateTime, peso, safeFacebook, telLink } from "./lib";
 import { Alert, Button, CalendarTag, Drawer, Field, inputCls, PayBadge, Spinner, StatusBadge } from "./ui";
@@ -30,6 +30,13 @@ function CalendarBooking({ b, onClose }: { b: StaffBooking; onClose: () => void 
             <dt className="text-muted">Transaction ref</dt><dd className="font-mono">{b.paymentReference || "—"}</dd>
             {!b.reference.startsWith("CAL-ROW-") && <><dt className="text-muted">Booking ID</dt><dd className="font-mono">{b.reference}</dd></>}
           </dl>
+        </section>
+        <section className="rounded-2xl bg-white p-4 ring-1 ring-sand-200">
+          <h3 className="flex items-center gap-1.5 font-bold"><StickyNote size={16} className="text-sun-500" />Notes from the sheet</h3>
+          {b.staffNotes
+            ? <p className="mt-2 rounded-lg bg-foam-100 p-3 text-sm whitespace-pre-line">{b.staffNotes}</p>
+            : <p className="mt-1 text-sm text-muted">No note on this guest's name in the sheet.</p>}
+          <p className="mt-2 text-xs text-muted">To add or change it, right-click the name in row {b.legacyRow} of the Floatopia Waves Calendar sheet and edit the note.</p>
         </section>
       </div>
     </Drawer>

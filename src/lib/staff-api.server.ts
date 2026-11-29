@@ -130,7 +130,7 @@ const mock = (() => {
     origin: "calendar", reference: `CAL-ROW-${40 + i}`, legacyRow: 40 + i, createdAt: "", date: add(today, d), status, paymentStatus: "",
     name, mobile, email: "", facebook: "", guests: null, cottageRate: rate, rentals: "", rentalsTotal: null, total: rate, depositDue: null,
     amountSent: paid, balance: Math.max(0, rate - paid), paymentMethod: method, paymentReference: ref, paymentDate: "", hasProof: false,
-    source: "Existing calendar", staffNotes: "", reviewedBy: "", reviewedAt: "", extraGuests: null, extraGuestsTotal: null, items: [],
+    source: "Existing calendar", staffNotes: i === 0 ? "Regular guest. Prefers the cottage near the dock.\nAsked for extra life vests for 2 kids." : "", reviewedBy: "", reviewedAt: "", extraGuests: null, extraGuestsTotal: null, items: [],
   }));
   const blockedRows: CalendarResponse["blockedRows"] = [{ date: add(today, 11), cottages: null, reason: "Maintenance" }];
   const legacy: Record<string, number> = {};

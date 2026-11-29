@@ -934,6 +934,7 @@ function staffListBookings_(user) {
  * every group in one place. They are never copied into this sheet: availability already counts them through
  * takenParts_, and a copy would count them twice and go stale. Columns: A date, B name, C contact,
  * D transaction ref, K booking rate, L downpayment, M balance, N payment method, O status, R booking ID.
+ * Notes attached to the name cell (column B, Insert > Note) are passed through as staffNotes, read only.
  */
 function legacyBookings_(cfg) {
   const out = { bookings: [], error: '', skipped: 0 };
@@ -948,6 +949,10 @@ function legacyBookings_(cfg) {
     const today = todayKey_(cfg.timezone);
     const num = function (v) { const s = String(v == null ? '' : v).replace(/[₱,\s]/g, ''); const n = Number(s); return s === '' || !isFinite(n) ? null : n; };
     const rows = sheet.getRange(WB.LEGACY_FIRST_ROW, 1, last - WB.LEGACY_FIRST_ROW + 1, 18).getValues();
+    // Name-cell notes. Reading them never changes the sheet; if it fails the bookings still show, just without notes.
+    let notes = [];
+    try { notes = sheet.getRange(WB.LEGACY_FIRST_ROW, 2, last - WB.LEGACY_FIRST_ROW + 1, 1).getNotes(); }
+    catch (e) { console.error('legacy notes: ' + e); }
     rows.forEach(function (r, i) {
       const name = String(r[1] || '').trim();
       if (!r[0] && !name) return;
@@ -967,7 +972,8 @@ function legacyBookings_(cfg) {
         name: name, mobile: mobile, email: '', facebook: '', guests: null,
         cottageRate: rate, rentals: '', rentalsTotal: null, total: rate, depositDue: null, amountSent: paid, balance: balance,
         paymentMethod: String(r[13] || '').trim(), paymentReference: String(r[3] || '').trim(), paymentDate: '',
-        hasProof: false, source: 'Existing calendar', staffNotes: '', reviewedBy: '', reviewedAt: '',
+        hasProof: false, source: 'Existing calendar', reviewedBy: '', reviewedAt: '',
+        staffNotes: String((notes[i] && notes[i][0]) || '').replace(/\r\n?/g, '\n').trim().slice(0, 2000),
         extraGuests: null, extraGuestsTotal: null, items: [],
       });
     });
