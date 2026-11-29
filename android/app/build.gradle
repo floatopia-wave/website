@@ -1,0 +1,32 @@
+// The Floatopia Staff Android app: a Trusted Web Activity that opens
+// https://www.floatopia-wave.online/staff full screen in Chrome's engine.
+// The APK is built unsigned by .github/workflows/android-app.yml and signed with the owner's key.
+plugins { id "com.android.application" }
+
+def siteHost = "www.floatopia-wave.online"
+
+android {
+    namespace "online.floatopiawave.staff"
+    compileSdk 35
+    defaultConfig {
+        applicationId "online.floatopiawave.staff"
+        minSdk 21
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+        manifestPlaceholders = [hostName: siteHost, launchUrl: "https://" + siteHost + "/staff?source=app"]
+        resValue "string", "asset_statements",
+            '[{ "relation": ["delegate_permission/common.handle_all_urls"], "target": { "namespace": "web", "site": "https://' + siteHost + '" } }]'
+    }
+    buildTypes {
+        release { minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}

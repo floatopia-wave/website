@@ -12,6 +12,7 @@ import CalendarView from "./CalendarView";
 import Manifest from "./Manifest";
 import ActivityLog from "./ActivityLog";
 import AddBooking from "./AddBooking";
+import InstallApp from "./InstallApp";
 import { fmtDate } from "./lib";
 
 type Tab = "overview" | "bookings" | "calendar" | "manifest" | "activity";
@@ -50,6 +51,7 @@ function AuthFrame({ title, subtitle, children }: { title: string; subtitle?: st
           {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
           <div className="mt-6">{children}</div>
         </div>
+        <div className="mt-6 flex justify-center"><InstallApp className="flex min-h-11 items-center gap-2 rounded-full bg-sun-400 px-5 text-sm font-bold text-deep-900 hover:bg-sun-300" /></div>
         <p className="mt-6 text-center text-xs text-white/60"><a href="/" className="underline">Back to the website</a></p>
       </div>
     </main>
@@ -181,6 +183,7 @@ function Shell({ user, setUser, demo }: { user: StaffUser; setUser: (u: StaffUse
             <div className="font-display text-lg leading-tight font-semibold">Floatopia Staff</div>
             <div className="truncate text-xs text-white/70">{user.name || user.email} · {user.role}{demo ? " · demo data" : ""}</div>
           </div>
+          <InstallApp className="flex min-h-10 items-center gap-1.5 rounded-full border border-white/30 px-3 text-sm font-bold hover:bg-white/10 [&>span]:hidden sm:[&>span]:inline" />
           <button onClick={startAdd} disabled={!data} className="flex min-h-10 items-center gap-1.5 rounded-full bg-sun-400 px-3.5 text-sm font-bold text-deep-900 hover:bg-sun-300 disabled:opacity-50" aria-label="Add booking" title="Add a phone, Messenger or walk-in booking">
             <Plus size={18} /><span className="hidden sm:inline">Add booking</span>
           </button>

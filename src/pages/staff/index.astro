@@ -23,10 +23,20 @@ Astro.response.headers.set("Referrer-Policy", "same-origin");
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#08233f" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- Installable as the "Floatopia Staff" app on phones (Android: Chrome menu > Install app). -->
+    <link rel="manifest" href="/staff-app.webmanifest" />
+    <link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Floatopia Staff" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Staff · Floatopia Waves</title>
   </head>
   <body class="min-h-dvh bg-foam-50 text-deep-900">
     <StaffApp client:load initialUser={user} configured={sessionConfigured()} demo={isMock()} />
+    <script is:inline>
+      if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/staff-sw.js", { scope: "/staff" }).catch(() => {}));
+    </script>
     <noscript><p class="p-6">The staff dashboard needs JavaScript.</p></noscript>
   </body>
 </html>
