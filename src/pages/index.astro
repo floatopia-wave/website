@@ -3,6 +3,7 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import Media from "@/components/Media.astro";
 import SectionHeading from "@/components/SectionHeading.astro";
 import BookingCta from "@/components/BookingCta.astro";
+import AvailabilitySection from "@/components/AvailabilitySection.astro";
 import { media, gallery, getMedia } from "@/config/media";
 import { experiences } from "@/config/experiences";
 import { cottage, peso } from "@/config/pricing";
@@ -144,6 +145,9 @@ const why = [
       </ol>
     </div>
   </section>
+
+  <!-- ============ LIVE AVAILABILITY ============ -->
+  <AvailabilitySection source="home" />
 
   <!-- ============ GALLERY PREVIEW ============ -->
   <section class="py-24 sm:py-32" aria-labelledby="gal-title">

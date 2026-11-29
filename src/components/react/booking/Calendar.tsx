@@ -9,6 +9,8 @@ type Props = {
   selected: string;
   onSelect: (ymd: string) => void;
   monthsAhead?: number;
+  /** "public" is the read-only calendar on the home and cottage pages: no "your date" swatch, plain open / 1 left / full wording. */
+  variant?: "booking" | "public";
 };
 
 const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -22,10 +24,14 @@ const styles: Record<DayStatus, string> = {
 };
 const label: Record<DayStatus, string> = { available: "available", partial: "1 cottage left", full: "fully booked", past: "past date" };
 
-export default function Calendar({ today, taken, cottages, selected, onSelect, monthsAhead = 9 }: Props) {
+export default function Calendar({ today, taken, cottages, selected, onSelect, monthsAhead = 9, variant = "booking" }: Props) {
   const [ty, tm] = today.split("-").map(Number) as [number, number];
   const [offset, setOffset] = useState(() => {
-    if (!selected) return 0;
+    if (!selected) {
+      // Public calendar near the end of a month: open on next month so guests see real choices first.
+      const left = new Date(Date.UTC(ty, tm, 0)).getUTCDate() - Number(today.slice(8, 10)) + 1;
+      return variant === "public" && left < 7 ? 1 : 0;
+    }
     const [sy, sm] = selected.split("-").map(Number) as [number, number];
     return Math.max(0, (sy - ty) * 12 + (sm - tm));
   });
@@ -81,10 +87,10 @@ export default function Calendar({ today, taken, cottages, selected, onSelect, m
       </div>
 
       <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-muted">
-        <li className="flex items-center gap-2"><span className="size-3.5 rounded bg-white ring-1 ring-deep-900/20" />Available</li>
-        <li className="flex items-center gap-2"><span className="size-3.5 rounded bg-sun-300/60 ring-1 ring-sun-500/40" />Partly booked</li>
-        <li className="flex items-center gap-2"><span className="size-3.5 rounded bg-deep-900/10" />Fully booked</li>
-        <li className="flex items-center gap-2"><span className="size-3.5 rounded bg-deep-900" />Your date</li>
+        <li className="flex items-center gap-2"><span className="size-3.5 rounded bg-white ring-1 ring-deep-900/20" />{variant === "public" ? "Open" : "Available"}</li>
+        <li className="flex items-center gap-2"><span className="size-3.5 rounded bg-sun-300/60 ring-1 ring-sun-500/40" />{variant === "public" ? (cottages > 2 ? "Some cottages left" : "1 cottage left") : "Partly booked"}</li>
+        <li className="flex items-center gap-2"><span className="size-3.5 rounded bg-deep-900/10" />{variant === "public" ? "Full" : "Fully booked"}</li>
+        {variant === "booking" && <li className="flex items-center gap-2"><span className="size-3.5 rounded bg-deep-900" />Your date</li>}
       </ul>
     </div>
   );
