@@ -35,6 +35,15 @@ export const seo = {
 
 export const defaultOgImage = "/assets/og/og-default.jpg";
 
+/**
+ * Google Search Console "HTML tag" verification code: only the content="..." value.
+ * Leave null until the owner copies it from Search Console.
+ */
+export const googleSiteVerification: string | null = null;
+
+/** Local phone like "0953 377 3225" → "+63 953 377 3225" (the format Google expects). */
+export const intlPhone = (local: string) => local.trim().replace(/^0/, "+63 ");
+
 /** LocalBusiness structured data, built only from verified details in business.ts. */
 export function businessJsonLd(siteUrl: string) {
   const c = business.contact;
@@ -55,7 +64,8 @@ export function businessJsonLd(siteUrl: string) {
       addressCountry: "PH",
     },
     ...(business.location.geo ? { geo: { "@type": "GeoCoordinates", latitude: business.location.geo.lat, longitude: business.location.geo.lng } } : {}),
-    ...(c.phone ? { telephone: c.phone } : {}),
+    ...(c.phone ? { telephone: intlPhone(c.phone) } : {}),
+    ...(business.location.mapLink ? { hasMap: business.location.mapLink } : {}),
     ...(c.email ? { email: c.email } : {}),
     ...(sameAs.length ? { sameAs } : {}),
     priceRange: `₱${cottage.rate.toLocaleString()}`,

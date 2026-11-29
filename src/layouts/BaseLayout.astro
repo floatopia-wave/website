@@ -5,7 +5,7 @@ import Footer from "@/components/Footer.astro";
 import MobileBookingBar from "@/components/MobileBookingBar.astro";
 import Analytics from "@/components/Analytics.astro";
 import { business } from "@/config/business";
-import { defaultOgImage, businessJsonLd } from "@/config/seo";
+import { defaultOgImage, businessJsonLd, googleSiteVerification } from "@/config/seo";
 
 interface Props {
   title: string;
@@ -33,6 +33,7 @@ const ld = [businessJsonLd(site.toString()), ...jsonLd];
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex" />}
+    {googleSiteVerification && <meta name="google-site-verification" content={googleSiteVerification} />}
     <meta name="theme-color" content="#08233f" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="sitemap" href="/sitemap-index.xml" />
