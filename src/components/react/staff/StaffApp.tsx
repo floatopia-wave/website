@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 type FormEvent = { preventDefault(): void };
-import { CalendarDays, ClipboardList, History, KeyRound, LayoutDashboard, LogOut, RefreshCw, Ship } from "lucide-react";
-import type { BookingsResponse, StaffBooking, StaffUser } from "@/lib/staff-types";
+import { CalendarDays, ClipboardList, History, KeyRound, LayoutDashboard, LogOut, Plus, RefreshCw, Ship } from "lucide-react";
+import type { BookingsResponse, ManualBookingResult, StaffBooking, StaffUser } from "@/lib/staff-types";
 import { api, ApiError, setSignedOutHandler } from "./lib";
 import { Alert, Button, Field, inputCls, Loading, Spinner } from "./ui";
 import Overview from "./Overview";
@@ -11,6 +11,8 @@ import BookingDrawer from "./BookingDrawer";
 import CalendarView from "./CalendarView";
 import Manifest from "./Manifest";
 import ActivityLog from "./ActivityLog";
+import AddBooking from "./AddBooking";
+import { fmtDate } from "./lib";
 
 type Tab = "overview" | "bookings" | "calendar" | "manifest" | "activity";
 const TABS: { id: Tab; label: string; icon: typeof LayoutDashboard; owner?: boolean }[] = [
@@ -134,6 +136,8 @@ function Shell({ user, setUser, demo }: { user: StaffUser; setUser: (u: StaffUse
   const [openRef, setOpenRef] = useState<string | null>(null);
   const [pwOpen, setPwOpen] = useState(false);
   const [bookingFilter, setBookingFilter] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -157,6 +161,17 @@ function Shell({ user, setUser, demo }: { user: StaffUser; setUser: (u: StaffUse
   const open = data?.bookings.find((b) => b.reference === openRef) ?? null;
   const tabs = TABS.filter((t) => !t.owner || user.role === "Owner");
   const showBookings = (filter: string) => { setBookingFilter(filter); setTab("bookings"); };
+  const startAdd = () => { setNotice(""); setAdding(true); };
+  const onAdded = (b: StaffBooking | undefined, r: ManualBookingResult) => {
+    setAdding(false);
+    if (b) setData((d) => d && (d.bookings.some((x) => x.reference === b.reference) ? d : { ...d, bookings: [...d.bookings, b] }));
+    setNotice(r.duplicate ? `That booking was already saved (${r.reference}).`
+      : `Saved ${b ? `${b.source} booking for ${b.name} on ${fmtDate(b.date)}` : r.reference}.` +
+        (r.overbooked ? ` That day now has ${r.takenAfter} groups for ${r.cottages} cottages.` : "") +
+        " It now blocks the date on the website and shows on Google Calendar.");
+    setOpenRef(r.reference);
+    void load();
+  };
 
   return (
     <div className="min-h-dvh pb-24 lg:pb-8">
@@ -166,6 +181,9 @@ function Shell({ user, setUser, demo }: { user: StaffUser; setUser: (u: StaffUse
             <div className="font-display text-lg leading-tight font-semibold">Floatopia Staff</div>
             <div className="truncate text-xs text-white/70">{user.name || user.email} · {user.role}{demo ? " · demo data" : ""}</div>
           </div>
+          <button onClick={startAdd} disabled={!data} className="flex min-h-10 items-center gap-1.5 rounded-full bg-sun-400 px-3.5 text-sm font-bold text-deep-900 hover:bg-sun-300 disabled:opacity-50" aria-label="Add booking" title="Add a phone, Messenger or walk-in booking">
+            <Plus size={18} /><span className="hidden sm:inline">Add booking</span>
+          </button>
           <button onClick={() => void load()} disabled={loading} className="grid size-10 place-items-center rounded-full hover:bg-white/10" aria-label="Refresh">
             <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
           </button>
@@ -184,12 +202,13 @@ function Shell({ user, setUser, demo }: { user: StaffUser; setUser: (u: StaffUse
 
       <main className="mx-auto max-w-6xl px-4 py-5">
         {error && <div className="no-print mb-4"><Alert>{error} <button className="ml-2 font-bold underline" onClick={() => void load()}>Try again</button></Alert></div>}
+        {notice && <div className="no-print mb-4"><Alert kind="ok">{notice} <button className="ml-2 font-bold underline" onClick={() => setNotice("")}>Dismiss</button></Alert></div>}
         {data?.legacyError && <div className="no-print mb-4"><Alert kind="info">{data.legacyError} Only website bookings are shown right now.</Alert></div>}
         {tab === "calendar" ? <CalendarView user={user} bookings={data?.bookings ?? []} onOpen={setOpenRef} />
           : tab === "activity" ? <ActivityLog />
           : !data ? (loading ? <Loading label="Loading bookings…" /> : null)
-          : tab === "overview" ? <Overview data={data} onOpen={setOpenRef} onShow={showBookings} />
-          : tab === "bookings" ? <Bookings data={data} onOpen={setOpenRef} initialFilter={bookingFilter} onFilterUsed={() => setBookingFilter(null)} />
+          : tab === "overview" ? <Overview data={data} onOpen={setOpenRef} onShow={showBookings} onAdd={startAdd} />
+          : tab === "bookings" ? <Bookings data={data} onOpen={setOpenRef} initialFilter={bookingFilter} onFilterUsed={() => setBookingFilter(null)} onAdd={startAdd} />
           : <Manifest data={data} onOpen={setOpenRef} />}
       </main>
 
@@ -205,6 +224,7 @@ function Shell({ user, setUser, demo }: { user: StaffUser; setUser: (u: StaffUse
       {data && open && (
         <BookingDrawer booking={open} data={data} onClose={() => setOpenRef(null)} onChanged={replaceBooking} onReload={load} />
       )}
+      {data && adding && <AddBooking data={data} onClose={() => setAdding(false)} onSaved={onAdded} />}
       {pwOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-deep-950/50 px-4" role="dialog" aria-modal="true" aria-label="Change password">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-lift">

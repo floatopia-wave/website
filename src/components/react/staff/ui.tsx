@@ -21,6 +21,10 @@ export function NotePreview({ note }: { note: string }) {
   return <div className="mt-1 flex items-start gap-1 text-xs text-deep-800" title={note}><StickyNote size={12} className="mt-0.5 shrink-0 text-sun-500" aria-label="Note" /><span className="line-clamp-1">{note}</span></div>;
 }
 
+export function SourceTag({ source }: { source: string }) {
+  return <span className="inline-flex items-center rounded-full bg-sun-300/50 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-deep-900">{source}</span>;
+}
+
 export function CalendarTag() {
   return <span className="inline-flex items-center rounded-full bg-deep-600/10 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-deep-700">Existing calendar</span>;
 }
