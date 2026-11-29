@@ -1,6 +1,14 @@
 # Analytics and future features
 
-## Turning on tracking
+## Website visits (Vercel Web Analytics)
+
+`@vercel/analytics` is loaded on every public page (not `/staff`). It counts page views, visitors, top pages, referrers, countries and devices without cookies, so no cookie banner is needed. It sends nothing until Analytics is enabled in the Vercel project: Vercel dashboard → the project → **Analytics** tab → **Enable**. Numbers appear in that same tab a few minutes after visits start.
+
+Every event below is also sent to Vercel as a custom event. Vercel shows custom events only on Pro plans; on the free Hobby plan they are dropped and page views still work.
+
+Clicks on any link to `/booking` (from any page other than the booking page) are sent as `cta_click` with `from` (the page) and `label` (the button text).
+
+## Turning on Google Analytics / Meta Pixel
 
 Set `PUBLIC_GA_MEASUREMENT_ID` and/or `PUBLIC_META_PIXEL_ID` and redeploy. With neither set, no third-party script loads.
 
@@ -13,6 +21,7 @@ Events are sent from one place, `src/lib/analytics.ts`:
 | `booking_submitted` | Backend confirmed the booking (value = total) | Purchase |
 | `booking_failed` | Submission rejected or uncertain | — |
 | `inquiry_sent` | Contact form handed to Messenger | Lead |
+| `cta_click` | A link to the booking page was clicked | — |
 
 Booking source: UTM parameters on the landing URL (`?utm_source=facebook&utm_campaign=december`) are kept for the visit and sent with the booking as `utm`. The Apps Script needs a column to store them (see backend doc).
 
