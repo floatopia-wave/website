@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, Search } from "lucide-react";
-import { fromCalendar, isBlocking, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
+import { Download, Plus, Search } from "lucide-react";
+import { fromCalendar, isBlocking, isManual, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
 import { csvDownload, fmtDate, fmtDateTime, peso } from "./lib";
-import { Button, CalendarTag, Card, inputCls, inlineInputCls, NotePreview, PayBadge, StatusBadge } from "./ui";
+import { Button, CalendarTag, Card, SourceTag, inputCls, inlineInputCls, NotePreview, PayBadge, StatusBadge } from "./ui";
 import { BookingRow } from "./Overview";
 
 type When = "upcoming" | "past" | "all";
 type Sort = "date-asc" | "date-desc" | "added-desc" | "added-asc";
 
-export default function Bookings({ data, onOpen, initialFilter, onFilterUsed }: { data: BookingsResponse; onOpen: (r: string) => void; initialFilter: string | null; onFilterUsed: () => void }) {
+export default function Bookings({ data, onOpen, initialFilter, onFilterUsed, onAdd }: { data: BookingsResponse; onOpen: (r: string) => void; initialFilter: string | null; onFilterUsed: () => void; onAdd: () => void }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<string>("all");
   const [when, setWhen] = useState<When>("upcoming");
   const [sort, setSort] = useState<Sort>("date-asc");
-  const [origin, setOrigin] = useState<"all" | "website" | "calendar">("all");
+  const [origin, setOrigin] = useState<"all" | "website" | "manual" | "calendar">("all");
   useEffect(() => {
     if (!initialFilter) return;
     if (initialFilter === "pending") { setStatus(PENDING); setWhen("all"); }
@@ -26,7 +26,8 @@ export default function Bookings({ data, onOpen, initialFilter, onFilterUsed }: 
     const needle = q.trim().toLowerCase();
     const digits = needle.replace(/\D/g, "");
     const list = data.bookings.filter((b) => {
-      if (origin === "website" && fromCalendar(b)) return false;
+      if (origin === "website" && (fromCalendar(b) || isManual(b))) return false;
+      if (origin === "manual" && !isManual(b)) return false;
       if (origin === "calendar" && !fromCalendar(b)) return false;
       if (when === "upcoming" && b.date < today) return false;
       if (when === "past" && b.date >= today) return false;
@@ -53,7 +54,7 @@ export default function Bookings({ data, onOpen, initialFilter, onFilterUsed }: 
 
   const exportCsv = () => csvDownload(`floatopia-bookings-${today}.csv`, [
     ["Source", "Reference", "Booking date", "Status", "Payment status", "Name", "Mobile", "Email", "Guests", "Rentals", "Total", "Amount sent", "Balance", "Payment method", "Payment ref", "Created", "Staff notes", "Reviewed by"],
-    ...rows.map((b) => [fromCalendar(b) ? "Existing calendar" : "Website", b.reference, b.date, b.status, b.paymentStatus, b.name, b.mobile, b.email, b.guests ?? "", b.rentals, b.total ?? "", b.amountSent ?? "", b.balance ?? "", b.paymentMethod, b.paymentReference, fmtDateTime(b.createdAt), b.staffNotes, b.reviewedBy]),
+    ...rows.map((b) => [fromCalendar(b) ? "Existing calendar" : isManual(b) ? b.source : "Website", b.reference, b.date, b.status, b.paymentStatus, b.name, b.mobile, b.email, b.guests ?? "", b.rentals, b.total ?? "", b.amountSent ?? "", b.balance ?? "", b.paymentMethod, b.paymentReference, fmtDateTime(b.createdAt), b.staffNotes, b.reviewedBy]),
   ]);
 
   const chip = (value: string, label: string, n?: number) => (
@@ -67,7 +68,10 @@ export default function Bookings({ data, onOpen, initialFilter, onFilterUsed }: 
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="font-display text-2xl font-semibold">Bookings</h1>
-        <Button kind="outline" small onClick={exportCsv} disabled={!rows.length}><Download size={16} /> CSV</Button>
+        <div className="flex gap-2">
+          <Button kind="primary" small onClick={onAdd}><Plus size={16} /> Add booking</Button>
+          <Button kind="outline" small onClick={exportCsv} disabled={!rows.length}><Download size={16} /> CSV</Button>
+        </div>
       </div>
       <div className="relative">
         <Search size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
@@ -86,8 +90,9 @@ export default function Bookings({ data, onOpen, initialFilter, onFilterUsed }: 
           <option value="all">All dates</option>
         </select>
         <select className={inlineInputCls} value={origin} onChange={(e) => setOrigin(e.target.value as typeof origin)} aria-label="Source">
-          <option value="all">Website + existing calendar</option>
-          <option value="website">Website bookings only</option>
+          <option value="all">All sources</option>
+          <option value="website">Booked on the website only</option>
+          <option value="manual">Phone / Messenger / walk-in only</option>
           <option value="calendar">Existing calendar only</option>
         </select>
         <select className={inlineInputCls} value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
@@ -114,7 +119,7 @@ export default function Bookings({ data, onOpen, initialFilter, onFilterUsed }: 
               <tr key={b.reference} onClick={() => onOpen(b.reference)} className="cursor-pointer hover:bg-foam-100">
                 <td className="px-4 py-3 whitespace-nowrap">{fmtDate(b.date)}</td>
                 <td className="px-4 py-3"><button className="text-left font-bold hover:underline" onClick={(e) => { e.stopPropagation(); onOpen(b.reference); }}>{b.name}</button><div className="text-xs text-muted">{b.mobile}</div><NotePreview note={b.staffNotes} /></td>
-                <td className="px-4 py-3"><div className="flex flex-col items-start gap-1"><StatusBadge status={b.status} />{fromCalendar(b) && <CalendarTag />}</div></td>
+                <td className="px-4 py-3"><div className="flex flex-col items-start gap-1"><StatusBadge status={b.status} />{fromCalendar(b) && <CalendarTag />}{isManual(b) && <SourceTag source={b.source} />}</div></td>
                 <td className="px-4 py-3"><PayBadge status={b.paymentStatus} /><div className="text-xs text-muted">{b.paymentMethod}</div></td>
                 <td className="px-4 py-3 text-right">{b.guests ?? "—"}</td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">{peso(b.total)}</td>

@@ -49,7 +49,8 @@
  * staffEmail + staffSession, and this script re-checks the Staff tab on EVERY call, so setting
  * Active to FALSE or resetting the password signs that person out immediately.
  *   staffLogin, staffChangePassword, staffListBookings, staffUpdateBooking, staffCalendar,
- *   staffGetProof, staffBlockDate (owner), staffUnblockDate (owner), staffActivityLog (owner).
+ *   staffGetProof, staffBlockDate (owner), staffUnblockDate (owner), staffActivityLog (owner),
+ *   staffAddBooking (a phone / Messenger / walk-in booking typed in by staff, see staffAddBooking_).
  */
 
 const WB = {
@@ -79,7 +80,9 @@ const WB = {
   PBKDF2_ROUNDS: 2000,
   LOGIN_MAX_FAILS: 5,
   LOGIN_LOCK_SECONDS: 900,
-  PAYMENT_STATUSES: ['Pending Verification', 'Verified', 'Fully Paid', 'Rejected', 'Refunded'],
+  PAYMENT_STATUSES: ['Pending Verification', 'Verified', 'Fully Paid', 'Rejected', 'Refunded', 'Unpaid'],
+  // Where a booking typed in on the staff page came from (Bookings "Source" column).
+  MANUAL_SOURCES: ['Phone', 'Messenger', 'Walk-in', 'Other'],
   STATUSES: ['Pending Payment Verification', 'Confirmed', 'Upcoming', 'Checked In', 'Completed', 'Cancelled', 'Rejected'],
   // Same blocking rules as the existing script.
   BLOCKING: ['', 'pending', 'pending payment verification', 'confirmed', 'upcoming', 'checked in'],
@@ -130,6 +133,7 @@ function doPost(e) {
       case 'staffBlockDate':
       case 'staffUnblockDate':
       case 'staffActivityLog':
+      case 'staffAddBooking':
         return json_(staffAction_(body));
       default: return json_({ success: false, error: 'Unknown action.' });
     }
@@ -682,7 +686,7 @@ function receiptHtml_(b, items, cfg) {
     '<td style="text-align:right;vertical-align:top;"><div style="font-size:18px;font-weight:bold;">BOOKING RECEIPT</div>' +
     '<div style="font-family:Courier,monospace;">' + esc(b.reference) + '</div><div style="color:#4b6278;">Issued ' + esc(issued) + '</div></td>' +
     '</tr></table>' +
-    '<div style="margin:18px 0;padding:10px 14px;background:#e6f6f5;border:1px solid #84e1dc;font-weight:bold;">Deposit received. Your date is confirmed.</div>' +
+    '<div style="margin:18px 0;padding:10px 14px;background:#e6f6f5;border:1px solid #84e1dc;font-weight:bold;">' + (b.amountSent > 0 ? 'Deposit received. Your date is confirmed.' : 'Your date is reserved. No payment received yet.') + '</div>' +
     '<table style="width:100%;border-collapse:collapse;margin-bottom:14px;">' +
     row('Guest', esc(b.name), true) + row('Mobile', esc(b.mobile)) + (b.email ? row('Email', esc(b.email)) : '') +
     row('Date', long(b.date), true) + row('Time', esc(cfg.startTime) + ' to ' + esc(cfg.endTime)) + row('Guests', esc(b.guests)) +
@@ -794,9 +798,9 @@ function peso_(v) { return v == null || v === '' ? '' : '₱' + Number(v).toLoca
 function websiteEvent_(b, cfg) {
   if (!b.date || CAL.APPROVED.indexOf(String(b.status).toLowerCase()) < 0) return null;
   const lines = [
-    'Website booking ' + b.reference,
+    (isManualSource_(b.source) ? b.source + ' booking (added on the staff page) ' : 'Website booking ') + b.reference,
     'Status: ' + b.status + (b.paymentStatus ? ' · Payment: ' + b.paymentStatus : ''),
-    'Mobile: ' + b.mobile,
+    'Mobile: ' + (b.mobile || '—'),
     b.email ? 'Email: ' + b.email : '',
     'Guests: ' + (b.guests == null ? '' : b.guests) + (b.extraGuests ? ' (' + b.extraGuests + ' extra)' : ''),
     'Rentals: ' + (b.rentals || 'none'),
@@ -807,7 +811,7 @@ function websiteEvent_(b, cfg) {
   ];
   return {
     key: 'web:' + b.reference, date: b.date,
-    title: b.name + (b.guests ? ' · ' + b.guests + ' pax' : '') + ' (website)',
+    title: b.name + (b.guests ? ' · ' + b.guests + ' pax' : '') + ' (' + (isManualSource_(b.source) ? b.source.toLowerCase() : 'website') + ')',
     description: lines.filter(function (l, i) { return l !== '' || i === lines.length - 2; }).join('\n'),
   };
 }
@@ -1020,6 +1024,16 @@ function staffAction_(body) {
     case 'staffBlockDate': return owner ? staffBlockDate_(body, who) : ownerOnly();
     case 'staffUnblockDate': return owner ? staffUnblockDate_(body, who) : ownerOnly();
     case 'staffActivityLog': return owner ? staffActivityLog_(Number(body.limit) || 200) : ownerOnly();
+    case 'staffAddBooking': {
+      const r = staffAddBooking_(body.booking || {}, who);
+      if (r.success && !r.duplicate) {
+        syncWebsiteBookingToCalendar_(r.reference);
+        if (readConfig_().telegramEnabled) {
+          try { notifyManualBooking_(r.booking); } catch (err) { console.error('telegram manual: ' + err); }
+        }
+      }
+      return r;
+    }
   }
   return fail_('Unknown action.', 'invalid');
 }
@@ -1171,7 +1185,14 @@ function staffListBookings_(user) {
   return {
     success: true, user: user, bookings: bookings.concat(legacy.bookings), legacyError: legacy.error, legacySkipped: legacy.skipped,
     statuses: WB.STATUSES, paymentStatuses: WB.PAYMENT_STATUSES,
-    settings: { cottages: cfg.cottages, startTime: cfg.startTime, endTime: cfg.endTime, timezone: cfg.timezone, today: todayKey_(cfg.timezone) },
+    settings: {
+      cottages: cfg.cottages, startTime: cfg.startTime, endTime: cfg.endTime, timezone: cfg.timezone, today: todayKey_(cfg.timezone),
+      // For the "Add booking" form: same prices the website charges.
+      rate: cfg.rate, includedGuests: cfg.includedGuests, extraGuestFee: cfg.extraGuestFee, maxGuests: cfg.maxGuests, deposit: cfg.deposit,
+      rentals: cfg.rentals.map(function (r) { return { id: r.id, name: r.name, price: r.price, unit: r.unit, maxQty: r.maxQty }; }),
+      paymentMethods: manualPaymentMethods_(cfg),
+      sources: WB.MANUAL_SOURCES,
+    },
   };
 }
 
@@ -1228,6 +1249,137 @@ function legacyBookings_(cfg) {
     out.error = 'Bookings from the existing calendar could not be loaded.';
   }
   return out;
+}
+
+function manualPaymentMethods_(cfg) {
+  const out = [];
+  cfg.paymentAccounts.map(function (a) { return a.method; }).concat(['Cash', 'Bank Transfer', 'Other']).forEach(function (m) {
+    if (m && out.indexOf(m) < 0) out.push(m);
+  });
+  return out;
+}
+
+/**
+ * A booking staff took by phone, Messenger or at the dock, written into the same Bookings tab as website
+ * bookings so availability, the staff page and the Google Calendar all count it. Prices come from Config,
+ * never from the request. No payment proof. It holds a cottage straight away (status Confirmed).
+ *
+ * If the date already has every cottage taken, nothing is saved and the reply has code "date_full" with the
+ * count; sending it again with allowOverbook: true saves it anyway (the owner sometimes takes a 3rd group),
+ * and the Activity Log records who did it.
+ * b: { submissionId, date, name, mobile?, facebook?, guests, rentals?: [{id, qty}], source,
+ *      amountPaid?, paymentMethod?, paymentReference?, notes?, allowOverbook? }
+ */
+function staffAddBooking_(b, who) {
+  const cfg = readConfig_();
+  const submissionId = String(b.submissionId || '');
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(submissionId)) return fail_('Invalid request. Please reload the page.', 'invalid');
+
+  const today = todayKey_(cfg.timezone);
+  const date = String(b.date || '');
+  if (!isValidDate_(date)) return fail_('Please choose a valid date.', 'invalid');
+  if (date < addDays_(today, -60)) return fail_('That date is more than 60 days ago.', 'invalid');
+  if (date > addDays_(today, Math.max(cfg.maxAdvanceDays, 730))) return fail_('That date is too far ahead.', 'invalid');
+  const name = clean_(b.name, 80);
+  if (name.length < 2) return fail_('Please enter the guest\'s name.', 'invalid');
+  const mobile = clean_(b.mobile, 20).replace(/[\s()-]/g, '');
+  if (mobile && !/^(09\d{9}|\+639\d{9}|\+?\d{7,15})$/.test(mobile)) return fail_('Please check the mobile number.', 'invalid');
+  const facebook = clean_(b.facebook, 300);
+  const guests = Math.floor(Number(b.guests));
+  if (!(guests >= 1 && guests <= cfg.maxGuests)) return fail_('Guests must be between 1 and ' + cfg.maxGuests + '.', 'invalid');
+  const source = WB.MANUAL_SOURCES.filter(function (x) { return x.toLowerCase() === String(b.source || '').trim().toLowerCase(); })[0];
+  if (!source) return fail_('Please choose where the booking came from.', 'invalid');
+
+  const lines = [];
+  const requested = Array.isArray(b.rentals) ? b.rentals : [];
+  for (let i = 0; i < requested.length; i++) {
+    const id = String(requested[i] && requested[i].id || '');
+    const qty = Math.floor(Number(requested[i] && requested[i].qty));
+    if (!qty) continue;
+    const r = cfg.rentals.filter(function (x) { return x.id === id; })[0];
+    if (!r) return fail_('A rental you picked is no longer offered. Please reload the page.', 'invalid');
+    if (!(qty >= 1 && qty <= r.maxQty)) return fail_('Please check the rental quantities.', 'invalid');
+    lines.push({ id: r.id, name: r.name, qty: qty, unitPrice: r.price, amount: qty * r.price });
+  }
+  const rentalsTotal = lines.reduce(function (s, l) { return s + l.amount; }, 0);
+  const extraGuests = Math.max(0, guests - cfg.includedGuests);
+  const extraGuestsTotal = extraGuests * cfg.extraGuestFee;
+  const total = cfg.rate + extraGuestsTotal + rentalsTotal;
+
+  const paidRaw = b.amountPaid == null || b.amountPaid === '' ? 0 : Number(b.amountPaid);
+  if (!(isFinite(paidRaw) && paidRaw >= 0 && paidRaw <= total)) return fail_('Downpayment must be between ₱0 and the total (' + peso_(total) + ').', 'invalid');
+  const paid = Math.round(paidRaw * 100) / 100;
+  const methods = manualPaymentMethods_(cfg);
+  const method = paid > 0 ? methods.filter(function (m) { return m.toLowerCase() === String(b.paymentMethod || '').trim().toLowerCase(); })[0] : '';
+  if (paid > 0 && !method) return fail_('Please choose how the downpayment was paid.', 'invalid');
+  const payRef = paid > 0 ? clean_(b.paymentReference, 60) : '';
+  const notes = cleanNotes_(b.notes);
+  const paymentStatus = paid >= total ? 'Fully Paid' : paid > 0 ? 'Verified' : 'Unpaid';
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) return fail_('The booking system is busy. Please try again in a moment.', 'busy');
+  try {
+    const existing = findBySubmission_(submissionId);
+    if (existing) return { success: true, duplicate: true, reference: existing };
+    let taken;
+    try { taken = takenMap_(cfg); } catch (err) {
+      return fail_('Could not check availability, nothing was saved. Please try again.', 'busy');
+    }
+    const already = taken[date] || 0;
+    const overbooked = already >= cfg.cottages;
+    if (overbooked && b.allowOverbook !== true) {
+      const r = fail_(date + ' already has ' + already + ' of ' + cfg.cottages + ' cottages taken.', 'date_full');
+      r.taken = already;
+      r.cottages = cfg.cottages;
+      return r;
+    }
+
+    const reference = newReference_(date);
+    const now = new Date();
+    const ss = ss_();
+    ss.getSheetByName(WB.TABS.BOOKINGS).appendRow([
+      reference, submissionId, now, date, 'Confirmed', paymentStatus,
+      name, mobile ? "'" + mobile : '', '', facebook, guests,
+      cfg.rate, lines.map(function (l) { return l.name + ' × ' + l.qty; }).join(', '), rentalsTotal, total, Math.min(cfg.deposit, total), paid, Math.max(0, total - paid),
+      method, payRef ? "'" + payRef : '', paid > 0 ? today : '', '', source, '', notes,
+      who, now, extraGuests, extraGuestsTotal, '',
+    ]);
+    if (lines.length) {
+      const items = ss.getSheetByName(WB.TABS.ITEMS);
+      items.getRange(items.getLastRow() + 1, 1, lines.length, 7).setValues(
+        lines.map(function (l) { return [reference, date, l.id, l.name, l.qty, l.unitPrice, l.amount]; }));
+    }
+    SpreadsheetApp.flush();
+    log_('staffAddBooking', submissionId, reference, overbooked ? 'saved_overbooked' : 'saved',
+      date + ' · ' + source + ' · ' + name + ' · total ' + total + ' · paid ' + paid +
+      (overbooked ? ' · ' + (already + 1) + ' bookings on a ' + cfg.cottages + '-cottage day' : '') + ' · by ' + who);
+    const row = sheetRows_(ss.getSheetByName(WB.TABS.BOOKINGS), 2).filter(function (x) { return String(x[0]) === reference; })[0];
+    const booking = bookingFromRow_(row, cfg.timezone);
+    booking.origin = 'website';
+    booking.items = lines.map(function (l) { return { id: l.id, name: l.name, qty: l.qty, unitPrice: l.unitPrice, amount: l.amount }; });
+    return { success: true, reference: reference, booking: booking, overbooked: overbooked, takenAfter: already + 1, cottages: cfg.cottages };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function notifyManualBooking_(b) {
+  const props = PropertiesService.getScriptProperties();
+  const chat = props.getProperty('TELEGRAM_CHAT_ID');
+  if (!chat || !props.getProperty('TELEGRAM_BOT_TOKEN')) return;
+  tgApi_('sendMessage', { chat_id: chat, disable_web_page_preview: true, text: [
+    '📝 ' + b.source + ' booking added on the staff page · ' + b.reference,
+    'Date: ' + b.date,
+    'Name: ' + b.name + (b.mobile ? ' · ' + b.mobile : ''),
+    'Guests: ' + b.guests,
+    'Total: ' + peso_(b.total) + ' · Paid: ' + peso_(b.amountSent) + (b.paymentMethod ? ' via ' + b.paymentMethod : '') + ' · Balance: ' + peso_(b.balance),
+    'Added by ' + b.reviewedBy,
+  ].join('\n') });
+}
+
+/** Website bookings say "website"; ones typed in on the staff page say where they came from. */
+function isManualSource_(source) {
+  return WB.MANUAL_SOURCES.indexOf(String(source || '')) >= 0;
 }
 
 function staffCalendar_() {

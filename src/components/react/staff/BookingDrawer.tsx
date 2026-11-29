@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Check, ExternalLink, FileImage, Phone, Receipt, StickyNote, X as XIcon } from "lucide-react";
-import { fromCalendar, isBlocking, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
+import { fromCalendar, isBlocking, isManual, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
 import { api, ApiError, downloadReceipt, fetchProof, fmtDate, fmtDateTime, peso, safeFacebook, telLink } from "./lib";
-import { Alert, Button, CalendarTag, Drawer, Field, inputCls, PayBadge, Spinner, StatusBadge } from "./ui";
+import { Alert, Button, CalendarTag, Drawer, SourceTag, Field, inputCls, PayBadge, Spinner, StatusBadge } from "./ui";
 
 type Props = { booking: StaffBooking; data: BookingsResponse; onClose: () => void; onChanged: (b: StaffBooking) => void; onReload: () => Promise<void> };
 
@@ -105,7 +105,7 @@ function WebsiteBooking({ booking: b, data, onClose, onChanged, onReload }: Prop
 
   return (
     <Drawer open onClose={onClose}
-      title={<><div className="flex flex-wrap items-center gap-2"><h2 className="font-display text-xl font-semibold">{b.name}</h2><StatusBadge status={b.status} /></div>
+      title={<><div className="flex flex-wrap items-center gap-2"><h2 className="font-display text-xl font-semibold">{b.name}</h2><StatusBadge status={b.status} />{isManual(b) && <SourceTag source={b.source} />}</div>
         <div className="mt-0.5 font-mono text-xs text-muted">{b.reference}</div></>}
       footer={pending ? (
         confirmReject ? (
@@ -135,7 +135,7 @@ function WebsiteBooking({ booking: b, data, onClose, onChanged, onReload }: Prop
             <dd>{b.mobile ? <a className="inline-flex items-center gap-1 font-semibold text-sea-700 underline" href={telLink(b.mobile)}><Phone size={14} />{b.mobile}</a> : "—"}</dd>
             <dt className="text-muted">Email</dt><dd className="break-all">{b.email ? <a className="underline" href={`mailto:${b.email}`}>{b.email}</a> : "—"}</dd>
             <dt className="text-muted">Facebook</dt><dd>{fb ? <a className="inline-flex items-center gap-1 underline" href={fb} target="_blank" rel="noopener noreferrer">Profile <ExternalLink size={12} /></a> : "—"}</dd>
-            <dt className="text-muted">Booked</dt><dd>{fmtDateTime(b.createdAt)} · {b.source || "website"}</dd>
+            <dt className="text-muted">Booked</dt><dd>{fmtDateTime(b.createdAt)} · {isManual(b) ? `${b.source}, added on the staff page${b.reviewedBy ? ` by ${b.reviewedBy}` : ""}` : b.source || "website"}</dd>
           </dl>
         </section>
 

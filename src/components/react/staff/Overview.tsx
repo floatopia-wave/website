@@ -1,7 +1,7 @@
-import { ChevronRight } from "lucide-react";
-import { expected, fromCalendar, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
+import { ChevronRight, Plus } from "lucide-react";
+import { expected, fromCalendar, isManual, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
 import { addDays, fmtDate, peso } from "./lib";
-import { CalendarTag, Card, Kpi, NotePreview, StatusBadge } from "./ui";
+import { Button, CalendarTag, Card, SourceTag, Kpi, NotePreview, StatusBadge } from "./ui";
 
 export function BookingRow({ b, onOpen, showDate = true }: { b: StaffBooking; onOpen: (ref: string) => void; showDate?: boolean }) {
   return (
@@ -11,6 +11,7 @@ export function BookingRow({ b, onOpen, showDate = true }: { b: StaffBooking; on
           <span className="font-bold">{b.name}</span>
           <StatusBadge status={b.status} />
           {fromCalendar(b) && <CalendarTag />}
+          {isManual(b) && <SourceTag source={b.source} />}
         </div>
         <div className="mt-0.5 text-sm text-muted">
           {showDate && <>{fmtDate(b.date)} · </>}{b.guests != null ? `${b.guests} guests · ` : ""}{peso(b.total)}{b.balance ? ` · ${peso(b.balance)} due` : ""}
@@ -34,7 +35,7 @@ export function List({ title, items, empty, onOpen, showDate, action }: { title:
   );
 }
 
-export default function Overview({ data, onOpen, onShow }: { data: BookingsResponse; onOpen: (r: string) => void; onShow: (filter: string) => void }) {
+export default function Overview({ data, onOpen, onShow, onAdd }: { data: BookingsResponse; onOpen: (r: string) => void; onShow: (filter: string) => void; onAdd: () => void }) {
   const today = data.settings.today;
   const week = addDays(today, 7);
   const active = data.bookings.filter(expected);
@@ -49,9 +50,12 @@ export default function Overview({ data, onOpen, onShow }: { data: BookingsRespo
 
   return (
     <div className="space-y-5">
-      <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+       <div>
         <h1 className="font-display text-2xl font-semibold">Good day{data.user.name ? `, ${data.user.name.split(" ")[0]}` : ""}</h1>
         <p className="text-sm text-muted">{fmtDate(today)} · {data.settings.startTime} to {data.settings.endTime} · {data.settings.cottages} cottages</p>
+       </div>
+        <Button kind="primary" small onClick={onAdd}><Plus size={16} /> Add phone / Messenger booking</Button>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi tone={pending.length ? "sun" : "plain"} label="Payment checks" value={pending.length} hint={pending.length ? "Waiting for you" : "All caught up"} onClick={() => onShow("pending")} />

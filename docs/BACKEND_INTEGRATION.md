@@ -173,3 +173,18 @@ the existing script to also count the new sheet; (c) move all booking channels t
 `npm run test:backend` runs the script against fake Sheets/Drive/Lock/Telegram services (89 checks, including Google Calendar sync, Telegram buttons, extra-guest pricing and the staff dashboard actions: secret, config,
 legacy merge, blocked dates, price tamper, inactive rental, dry run, save, duplicate, date full, validation,
 fail-closed).
+
+## Manual bookings (phone, Messenger, walk-in)
+
+Staff add these on the staff page with **Add booking**. They go into the same **Bookings** tab as website
+bookings (reference `FWW-…`, Source = Phone / Messenger / Walk-in / Other), so website availability, the staff
+page and the Google Calendar all count them. Prices come from **Config** (₱4,500 up to 25 guests, ₱100 per extra
+guest) and **Rentals**. No payment proof is needed. The booking is saved as **Confirmed** with Payment Status
+**Verified** (downpayment received), **Fully Paid**, or **Unpaid** (nothing paid yet), and Reviewed By shows who
+added it.
+
+If the date already has every cottage taken, the form warns and asks before saving; **Save anyway** keeps the
+extra group (for days the owner deliberately takes a 3rd booking) and the Activity Log records it as
+`saved_overbooked` with the name of whoever saved it. The existing Floatopia Waves Calendar sheet is never written.
+
+Backend action: `staffAddBooking` (any signed-in staff member). The site route is `POST /api/staff/manual`.

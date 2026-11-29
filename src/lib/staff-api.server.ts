@@ -4,7 +4,7 @@
 import { call, isMock } from "@/lib/apps-script.server";
 import {
   isBlocking, PENDING,
-  type BookingUpdate, type BookingsResponse, type CalendarResponse, type LogEntry, type StaffBooking, type StaffUser,
+  type BookingUpdate, type BookingsResponse, type CalendarResponse, type LogEntry, type ManualBooking, type ManualBookingResult, type StaffBooking, type StaffUser,
 } from "@/lib/staff-types";
 import type { Session } from "@/lib/staff-session.server";
 
@@ -47,6 +47,11 @@ export async function listBookings(s: Session): Promise<ApiResult<BookingsRespon
 export async function updateBooking(s: Session, u: BookingUpdate): Promise<ApiResult<{ booking: StaffBooking; receipt?: string; receiptError?: string }>> {
   if (isMock()) return mock.update(s, u);
   return staffCall("staffUpdateBooking", { ...auth(s), ...u });
+}
+
+export async function addBooking(s: Session, booking: ManualBooking): Promise<ApiResult<ManualBookingResult>> {
+  if (isMock()) return mock.add(s, booking);
+  return staffCall("staffAddBooking", { ...auth(s), booking }, 40_000);
 }
 
 export async function calendar(s: Session): Promise<ApiResult<CalendarResponse>> {
@@ -94,6 +99,10 @@ const mock = (() => {
     "staff@demo.test": { email: "staff@demo.test", name: "Demo Staff", role: "Staff", mustChange: false },
   };
   const PASSWORD = "floatopia-demo";
+  const RENTALS = [
+    { id: "jetski", name: "Jetski", price: 7000, unit: "hour", maxQty: 4 },
+    { id: "snorkel", name: "Snorkel set", price: 150, unit: "day", maxQty: 20 },
+  ];
   const manila = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   const add = (ymd: string, n: number) => new Date(Date.parse(ymd + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
   const names = ["Juan Dela Cruz", "Maria Santos", "Paolo Reyes", "Andrea Lim", "Carlo Mendoza", "Bea Villanueva", "Mark Tan", "Grace Uy", "Leo Navarro", "Ana Ramos"];
@@ -158,8 +167,12 @@ const mock = (() => {
         user: users[s.email] ?? { email: s.email, name: s.name, role: s.role, mustChange: false },
         bookings: structuredClone(bookings),
         statuses: [PENDING, "Confirmed", "Upcoming", "Checked In", "Completed", "Cancelled", "Rejected"],
-        paymentStatuses: ["Pending Verification", "Verified", "Fully Paid", "Rejected", "Refunded"],
-        settings: { cottages: 2, startTime: "8:00 AM", endTime: "4:00 PM", timezone: "Asia/Manila", today: manila() },
+        paymentStatuses: ["Pending Verification", "Verified", "Fully Paid", "Rejected", "Refunded", "Unpaid"],
+        settings: {
+          cottages: 2, startTime: "8:00 AM", endTime: "4:00 PM", timezone: "Asia/Manila", today: manila(),
+          rate: 4500, includedGuests: 25, extraGuestFee: 100, maxGuests: 45, deposit: 2000, rentals: RENTALS,
+          paymentMethods: ["GCash", "PNB", "Cash", "Bank Transfer", "Other"], sources: ["Phone", "Messenger", "Walk-in", "Other"],
+        },
       };
     },
     update(s: Session, u: BookingUpdate): ApiResult<{ booking: StaffBooking }> {
@@ -179,6 +192,36 @@ const mock = (() => {
       b.reviewedAt = new Date().toISOString();
       note("staffUpdate", b.reference, b.status.toLowerCase(), `by ${b.reviewedBy}`);
       return { ok: true, data: { booking: structuredClone(b), ...(approved ? { receipt: "created" } : {}) } };
+    },
+    add(s: Session, m: ManualBooking): ApiResult<ManualBookingResult> {
+      const dup = bookings.find((b) => (b as StaffBooking & { submissionId?: string }).submissionId === m.submissionId);
+      if (dup) return { ok: true, data: { reference: dup.reference, duplicate: true } };
+      if (!["Phone", "Messenger", "Walk-in", "Other"].includes(m.source)) return { ok: false, status: 400, error: "Please choose where the booking came from.", code: "invalid" };
+      if (m.name.trim().length < 2) return { ok: false, status: 400, error: "Please enter the guest's name.", code: "invalid" };
+      if (!(m.guests >= 1 && m.guests <= 45)) return { ok: false, status: 400, error: "Guests must be between 1 and 45.", code: "invalid" };
+      const items = m.rentals.filter((r) => r.qty > 0).map((r) => {
+        const x = RENTALS.find((y) => y.id === r.id)!;
+        return { id: x.id, name: x.name, qty: r.qty, unitPrice: x.price, amount: x.price * r.qty };
+      });
+      const extra = Math.max(0, m.guests - 25);
+      const rentalsTotal = items.reduce((t, x) => t + x.amount, 0);
+      const total = 4500 + extra * 100 + rentalsTotal;
+      if (!(m.amountPaid >= 0 && m.amountPaid <= total)) return { ok: false, status: 400, error: "Downpayment must be between ₱0 and the total.", code: "invalid" };
+      const already = taken()[m.date] ?? 0;
+      if (already >= 2 && !m.allowOverbook) return { ok: false, status: 409, error: `${m.date} already has ${already} of 2 cottages taken.`, code: "date_full", data: { taken: already, cottages: 2 } };
+      const reference = `FWW-${m.date.slice(5, 7)}${m.date.slice(8, 10)}${m.date.slice(2, 4)}-M${bookings.length}`;
+      const b: StaffBooking & { submissionId?: string } = {
+        origin: "website", reference, submissionId: m.submissionId, createdAt: new Date().toISOString(), date: m.date, status: "Confirmed",
+        paymentStatus: m.amountPaid >= total ? "Fully Paid" : m.amountPaid > 0 ? "Verified" : "Unpaid",
+        name: m.name.trim(), mobile: m.mobile.replace(/[\s()-]/g, ""), email: "", facebook: m.facebook, guests: m.guests, cottageRate: 4500,
+        rentals: items.map((x) => `${x.name} × ${x.qty}`).join(", "), rentalsTotal, total, depositDue: 2000, amountSent: m.amountPaid, balance: total - m.amountPaid,
+        paymentMethod: m.amountPaid > 0 ? m.paymentMethod : "", paymentReference: m.amountPaid > 0 ? m.paymentReference : "", paymentDate: m.amountPaid > 0 ? manila() : "",
+        hasProof: false, source: m.source, staffNotes: m.notes.slice(0, 2000), reviewedBy: s.name || s.email, reviewedAt: new Date().toISOString(),
+        extraGuests: extra, extraGuestsTotal: extra * 100, items,
+      };
+      bookings.push(b);
+      note("staffAddBooking", reference, already >= 2 ? "saved_overbooked" : "saved", `${m.date} · ${m.source} · ${b.name} · by ${b.reviewedBy}`);
+      return { ok: true, data: { reference, booking: structuredClone(b), overbooked: already >= 2, takenAfter: already + 1, cottages: 2 } };
     },
     calendar(): CalendarResponse {
       const website: Record<string, number> = {};

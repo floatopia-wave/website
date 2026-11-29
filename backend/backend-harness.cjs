@@ -100,7 +100,7 @@ ok(/^[0-9a-f]{64}$/.test(tabs.Staff.rows[1][4])&&tabs.Staff.rows[1][4]!==ctx.has
 ok(!JSON.stringify(tabs.Staff.rows).includes('Temp-Pass-1234'),'plain password never written');
 let L=sp({action:'staffLogin',email:'ana@x.com',password:'wrong-password'}); ok(L.code==='bad_login','wrong password rejected');
 L=sp({action:'staffLogin',email:' ANA@x.com ',password:'Temp-Pass-1234'}); ok(L.success&&L.user.mustChange&&L.user.role==='Staff'&&L.session,'temp password signs in, must change');
-const S={staffEmail:'ana@x.com',staffSession:L.session};
+const S={staffEmail:'ana@x.com',staffSession:L.session}; const S2=S;
 ok(sp({action:'staffListBookings',...S}).code==='must_change','must change password before using the dashboard');
 ok(sp({action:'staffChangePassword',...S,currentPassword:'Temp-Pass-1234',newPassword:'short'}).code==='invalid','short new password refused');
 let C=sp({action:'staffChangePassword',...S,currentPassword:'Temp-Pass-1234',newPassword:'Island-breeze-77'}); ok(C.success&&!C.user.mustChange&&C.session!==L.session,'password changed, new session');
@@ -140,6 +140,35 @@ ok(sp({action:'staffBlockDate',...OS,date:add(40),reason:'private'}).success&&sp
 ok(sp({action:'staffBlockDate',...OS,date:add(40)}).code==='invalid','double block refused');
 ok(sp({action:'staffUnblockDate',...OS,date:add(40)}).success&&!sp({action:'getAvailability'}).taken[add(40)],'owner unblocks a date');
 ok(sp({action:'staffActivityLog',...OS}).entries.length>5,'owner reads activity log');
+// ---- manual bookings (phone / Messenger / walk-in)
+{
+  const MD=add(90), mb=(o)=>({submissionId:'manual-'+Math.random().toString(36).slice(2,10),date:MD,name:'Phone Guest',mobile:'0917 123 4567',guests:30,source:'Phone',amountPaid:2000,paymentMethod:'GCash',paymentReference:'555',notes:'Called at 9am',...o});
+  const addB=(sess,o)=>sp({action:'staffAddBooking',...sess,booking:o});
+  ok(addB({staffEmail:'owner@x.com',staffSession:'forged'},mb()).code==='unauthorized','manual booking needs a signed-in staff member');
+  ok(addB(OS,mb({source:'Fax'})).code==='invalid','unknown source refused');
+  ok(addB(OS,mb({guests:46})).code==='invalid','too many guests refused');
+  ok(addB(OS,mb({amountPaid:99999})).code==='invalid','downpayment over total refused');
+  ok(addB(OS,mb({paymentMethod:''})).code==='invalid','downpayment needs a method');
+  const nCalBefore=CALS.length;
+  let M=addB(OS,mb()); const mrow=()=>tabs.Bookings.rows.find(x=>x[0]===M.reference);
+  ok(M.success&&/^FWW-/.test(M.reference)&&mrow()[4]==='Confirmed'&&mrow()[5]==='Verified'&&mrow()[22]==='Phone'&&mrow()[24]==='Called at 9am'&&mrow()[25]==='Jose','manual booking saved as Confirmed, source Phone, notes, added by');
+  ok(mrow()[14]===5000&&mrow()[27]===5&&mrow()[28]===500&&mrow()[16]===2000&&mrow()[17]===3000&&mrow()[21]==='','30 guests = 4500 + 5x100, paid 2000, balance 3000, no proof file');
+  ok(mrow()[7]==="'09171234567",'mobile spaces removed, kept as text');
+  ok(sp({action:'getAvailability'}).taken[MD]===1,'manual booking counts toward availability');
+  const again=addB(OS,{...mb(),submissionId:M.booking&&mrow()[1]}); ok(again.duplicate&&again.reference===M.reference,'double tap does not save twice');
+  ok(M.booking.source==='Phone'&&M.booking.origin==='website','reply carries the new booking for the staff page');
+  const M2=addB(S2,mb({source:'Messenger',mobile:'',facebook:'Juan FB',amountPaid:0,paymentMethod:'',guests:10,rentals:[{id:'jetski',qty:1}]}));
+  const m2=tabs.Bookings.rows.find(x=>x[0]===M2.reference);
+  ok(M2.success&&m2[5]==='Unpaid'&&m2[14]===11500&&m2[17]===11500&&m2[18]===''&&tabs['Booking Items'].rows.some(x=>x[0]===M2.reference&&x[2]==='jetski'),'staff (not owner) can add; no downpayment = Unpaid; rentals priced from the sheet');
+  const full=addB(OS,mb({source:'Walk-in'}));
+  ok(full.code==='date_full'&&full.taken===2&&full.cottages===2&&!tabs.Bookings.rows.some(x=>x[22]==='Walk-in'),'3rd booking on a 2-cottage day is stopped with a warning, nothing saved');
+  const over=addB(OS,mb({source:'Walk-in',allowOverbook:true}));
+  ok(over.success&&over.overbooked&&over.takenAfter===3&&sp({action:'getAvailability'}).taken[MD]===3,'override saves the 3rd booking');
+  ok(tabs['Activity Log'].rows.some(r=>r[1]==='staffAddBooking'&&r[4]==='saved_overbooked'&&/3 bookings on a 2-cottage day · by Jose/.test(r[5])),'override logged with who');
+  const L2=sp({action:'staffListBookings',...OS}); ok(L2.settings.rate===4500&&L2.settings.includedGuests===25&&L2.settings.extraGuestFee===100&&L2.settings.rentals.length===2&&L2.settings.paymentMethods.includes('Cash')&&L2.settings.sources.includes('Walk-in'),'staff page gets prices, rentals, methods and sources for the form');
+  ok(L2.bookings.some(b=>b.reference===M.reference&&b.source==='Phone'),'manual booking listed on the staff page');
+  ok(addB(OS,mb({date:add(-61)})).code==='invalid'&&addB(OS,mb({date:add(-1),submissionId:'pastday-0001'})).success,'recent past date allowed (for records), older refused');
+}
 // lockout + deactivate
 for(let i=0;i<5;i++) sp({action:'staffLogin',email:'owner@x.com',password:'nope-nope-nope'});
 ok(sp({action:'staffLogin',email:'owner@x.com',password:'Owner-pass-9876'}).code==='locked','5 wrong tries lock the account');
@@ -175,5 +204,8 @@ tap('WB|APPROVE|'+r.reference); ok(tagged('web:'+r.reference).length===1&&/websi
 const dup=tagged('web:'+r.reference)[0]; const d2=CAL0.createEvent(dup.title,dup.start,dup.end,{}); d2.setTag('floatopiaKey','web:'+r.reference); ctx.syncCalendar(); ok(tagged('web:'+r.reference).length===1,'accidental duplicate cleaned up');
 const nCal=calEvs.length&&evs().filter(e=>/^cal:/.test(e.tags.floatopiaKey)).length; tabs.Config.rows[11][1]='MISSING'; ctx.syncCalendar(); tabs.Config.rows[11][1]='OLD';
 ok(evs().filter(e=>/^cal:/.test(e.tags.floatopiaKey)).length===nCal,'old sheet unreadable -> its events are kept, not deleted');
+{ const mm=sp({action:'staffAddBooking',...OS,booking:{submissionId:'calmanual-0001',date:add(80),name:'Walk In Group',guests:12,source:'Walk-in',amountPaid:4500,paymentMethod:'Cash'}});
+  const ev=tagged('web:'+mm.reference); ok(mm.success&&ev.length===1&&ev[0].title==='Walk In Group · 12 pax (walk-in)'&&/Walk-in booking \(added on the staff page\)/.test(ev[0].desc)&&/Mobile: —/.test(ev[0].desc),'manual booking goes on Google Calendar straight away, labelled walk-in');
+  ok(tabs.Bookings.rows.find(x=>x[0]===mm.reference)[5]==='Fully Paid','paid in full = Fully Paid'); }
 ctx.stopCalendarSync(); ok(TRIGGERS.length===0&&!PROPS.CALENDAR_ID,'stopCalendarSync turns it off');
 console.log(JSON.stringify(tabs.Bookings.rows[1]));

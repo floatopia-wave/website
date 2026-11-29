@@ -40,7 +40,33 @@ export type StaffBooking = {
   hasReceipt?: boolean;
 };
 
-export type StaffSettings = { cottages: number; startTime: string; endTime: string; timezone: string; today: string };
+export type RentalOption = { id: string; name: string; price: number; unit: string; maxQty: number };
+
+export type StaffSettings = {
+  cottages: number; startTime: string; endTime: string; timezone: string; today: string;
+  /** Prices and choices for the "Add booking" form. Missing on a backend older than that form. */
+  rate?: number; includedGuests?: number; extraGuestFee?: number; maxGuests?: number; deposit?: number;
+  rentals?: RentalOption[]; paymentMethods?: string[]; sources?: string[];
+};
+
+/** A booking staff took by phone, Messenger or at the dock. Prices are always worked out by the backend. */
+export type ManualBooking = {
+  submissionId: string;
+  date: string;
+  name: string;
+  mobile: string;
+  facebook: string;
+  guests: number;
+  rentals: { id: string; qty: number }[];
+  source: string;
+  amountPaid: number;
+  paymentMethod: string;
+  paymentReference: string;
+  notes: string;
+  allowOverbook: boolean;
+};
+
+export type ManualBookingResult = { reference: string; booking?: StaffBooking; overbooked?: boolean; takenAfter?: number; cottages?: number; duplicate?: boolean };
 
 export type BookingsResponse = {
   user: StaffUser;
@@ -77,6 +103,9 @@ export const BLOCKING_STATUSES = ["", "pending", "pending payment verification",
 export const isBlocking = (s: string) => BLOCKING_STATUSES.includes(s.trim().toLowerCase());
 export const PENDING = "Pending Payment Verification";
 export const fromCalendar = (b: { origin?: string }) => b.origin === "calendar";
+/** Typed in on the staff page (phone, Messenger, walk-in) rather than booked on the website. */
+export const MANUAL_SOURCES = ["Phone", "Messenger", "Walk-in", "Other"];
+export const isManual = (b: { origin?: string; source?: string }) => b.origin !== "calendar" && MANUAL_SOURCES.includes(b.source ?? "");
 /** Expected on the day: website bookings holding a cottage, or existing-calendar rows not cancelled / no-show. */
 export const expected = (b: StaffBooking) =>
   fromCalendar(b) ? !/cancel|reject|no.?show|resched/i.test(b.status) : isBlocking(b.status);

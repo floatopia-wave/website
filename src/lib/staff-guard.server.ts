@@ -26,7 +26,9 @@ export function respond<T>(request: Request, r: ApiResult<T>): Response {
   if (r.ok) return json({ ok: true, ...(r.data as object) });
   const extra: Record<string, string> = r.code === "unauthorized" ? { "Set-Cookie": clearCookieHeader(isSecure(request)) } : {};
   const booking = r.code === "conflict" && r.data && typeof r.data === "object" ? (r.data as { booking?: unknown }).booking : undefined;
-  return json({ ok: false, error: r.error, code: r.code, ...(booking ? { booking } : {}) }, r.status, extra);
+  const d = r.code === "date_full" && r.data && typeof r.data === "object" ? (r.data as { taken?: unknown; cottages?: unknown }) : undefined;
+  const full = d && typeof d.taken === "number" && typeof d.cottages === "number" ? { taken: d.taken, cottages: d.cottages } : {};
+  return json({ ok: false, error: r.error, code: r.code, ...(booking ? { booking } : {}), ...full }, r.status, extra);
 }
 
 export async function readJson(request: Request, maxBytes = 20_000): Promise<Record<string, unknown> | null> {
