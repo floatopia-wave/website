@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "online.floatopiawave.staff",
+      "sha256_cert_fingerprints": ["F7:8E:27:81:5A:A9:B5:AB:E5:66:7A:05:DD:52:2E:D8:43:4F:D3:DE:6F:2A:4A:E5:0C:5C:A3:71:1A:A5:59:EB"]
+    }
+  }
+]
