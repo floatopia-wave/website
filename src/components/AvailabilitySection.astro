@@ -1,0 +1,24 @@
+---
+import SectionHeading from "./SectionHeading.astro";
+import AvailabilityCalendar from "./react/AvailabilityCalendar";
+import { cottage } from "@/config/pricing";
+interface Props { source: string; title?: string; class?: string }
+const { source, title = "See which dates are <em>open.</em>", class: cls = "" } = Astro.props;
+---
+<section id="availability" class:list={["scroll-mt-20 py-24 sm:py-32", cls]} aria-label="Live availability">
+  <div class="container-x grid items-start gap-12 lg:grid-cols-12">
+    <div class="lg:col-span-5">
+      <div class="lg:sticky lg:top-28">
+        <SectionHeading eyebrow="Live availability" title={title} intro={`This calendar updates as bookings come in. Each date is a day trip, ${cottage.startTime} to ${cottage.endTime}. Pick an open date and we'll take you straight to booking.`} />
+        <ul class="reveal mt-8 hidden space-y-3 text-deep-900 lg:block">
+          <li class="flex items-center gap-3"><span class="size-4 flex-none rounded bg-white ring-1 ring-deep-900/20"></span><span><b>Open</b>: cottages free</span></li>
+          <li class="flex items-center gap-3"><span class="size-4 flex-none rounded bg-sun-300/60 ring-1 ring-sun-500/40"></span><span><b>1 left</b>: book soon</span></li>
+          <li class="flex items-center gap-3"><span class="size-4 flex-none rounded bg-deep-900/10"></span><span><b>Full</b>: try another day</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="lg:col-span-7">
+      <AvailabilityCalendar client:visible source={source} />
+    </div>
+  </div>
+</section>

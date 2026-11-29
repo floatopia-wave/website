@@ -44,6 +44,7 @@ export default function BookingApp({ messengerUrl }: Props) {
   const [submitError, setSubmitError] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [jumpTo, setJumpTo] = useState("");
   const lock = useRef(false);
   const topRef = useRef<HTMLDivElement>(null);
 
@@ -76,7 +77,20 @@ export default function BookingApp({ messengerUrl }: Props) {
     loadAvailability();
     const conf = loadConfirmation();
     const d = loadDraft();
-    if (conf && !d) { setConfirmation(conf); setStep(5); }
+    // A date tapped on the public availability calendar (/booking?date=YYYY-MM-DD).
+    const params = new URLSearchParams(location.search);
+    const asked = params.get("date") ?? "";
+    const preset = /^\d{4}-\d{2}-\d{2}$/.test(asked) && asked >= today && !d?.submittedAt ? asked : "";
+    if (asked) {
+      params.delete("date");
+      history.replaceState(history.state, "", location.pathname + (params.size ? `?${params}` : "") + location.hash);
+    }
+    if (preset) {
+      if (d) { setSubmissionId(d.submissionId); setDetails(d.details); setRentals(d.rentals); setPayment({ ...d.payment, paymentDate: d.payment.paymentDate || manilaToday() }); }
+      else { clearConfirmation(); setSubmissionId(newSubmissionId()); }
+      setDate(preset); setStep(0); setJumpTo(preset);
+    }
+    else if (conf && !d) { setConfirmation(conf); setStep(5); }
     else if (d) {
       setSubmissionId(d.submissionId);
       setDate(d.date); setDetails(d.details); setRentals(d.rentals);
@@ -89,6 +103,17 @@ export default function BookingApp({ messengerUrl }: Props) {
     setHydrated(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Once availability is in, skip past the date step for a date picked on the availability calendar.
+  useEffect(() => {
+    if (!jumpTo || avail.status === "loading") return;
+    setJumpTo("");
+    if (avail.status !== "ok") return;
+    if ((avail.taken[jumpTo] ?? 0) >= avail.cottages) { setDate(""); setErrors({ date: "Sorry, that date just filled up. Please choose another." }); return; }
+    track("booking_started", { date: jumpTo });
+    goto(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpTo, avail]);
 
   // Drop rentals the config doesn't know, once loaded.
   useEffect(() => { if (cfgLoaded) setRentals((r) => cleanSelection(r, cfg)); }, [cfgLoaded, cfg]);

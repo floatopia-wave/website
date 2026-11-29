@@ -5,6 +5,7 @@ import Media from "@/components/Media.astro";
 import SectionHeading from "@/components/SectionHeading.astro";
 import Faq from "@/components/Faq.astro";
 import BookingCta from "@/components/BookingCta.astro";
+import AvailabilitySection from "@/components/AvailabilitySection.astro";
 import { media } from "@/config/media";
 import { cottage, deposit, peso } from "@/config/pricing";
 import { cottageContent, cottageFaq, cottageInclusions } from "@/config/content";
@@ -101,6 +102,8 @@ const offerLd = { "@context": "https://schema.org", "@type": "Offer", name: cott
       ))}
     </div>
   </section>
+
+  <AvailabilitySection source="cottage" title="Check open dates <em>for your group.</em>" class="pt-0! sm:pt-0!" />
 
   <!-- Owner-supplied details -->
   {(pending.some((p) => p.items.length) || markPlaceholders) && (
