@@ -10,7 +10,7 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId "online.floatopiawave.staff"
-        minSdk 21
+        minSdk 24   // Android 7+. The APK is signed with APK Signature Scheme v2 only.
         targetSdk 35
         versionCode 1
         versionName "1.0"
