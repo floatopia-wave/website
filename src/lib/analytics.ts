@@ -1,3 +1,5 @@
+import { track as vercelTrack } from "@vercel/analytics";
+
 // One place to report conversions. Providers are optional; with none configured this only queues.
 type EventName = "booking_started" | "booking_step" | "booking_submitted" | "booking_failed" | "inquiry_sent" | "cta_click" | "availability_date_tap";
 
@@ -9,6 +11,8 @@ export function track(name: EventName, params: Record<string, string | number | 
   if (typeof window === "undefined") return;
   window.floatopiaEvents?.push({ name, params, at: Date.now() });
   window.gtag?.("event", name, params);
+  // Custom events show in Vercel Analytics on Pro plans; on the free plan they are ignored.
+  try { vercelTrack(name, params); } catch { /* analytics must never break the page */ }
   if (window.fbq) {
     if (name === "booking_submitted") window.fbq("track", "Purchase", { currency: "PHP", value: params.value ?? 0 });
     else if (name === "booking_started") window.fbq("track", "InitiateCheckout");
