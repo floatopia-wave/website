@@ -14,12 +14,12 @@ export const business = {
     country: "Philippines",
     /** Street address or landmark. Not supplied yet. */
     address: null as string | null,
-    /** Google Maps embed URL (Share → Embed a map → copy the src). Not supplied yet. */
-    mapEmbedUrl: null as string | null,
-    /** Google Maps link for directions. Not supplied yet. */
-    mapLink: null as string | null,
-    /** Coordinates for local SEO. Not supplied yet. */
-    geo: null as { lat: number; lng: number } | null,
+    /** Google Maps embed URL. From the owner's existing "Floatopia Waves" pin on Google Maps (plus code 4MXP+P4, Samal). */
+    mapEmbedUrl: "https://maps.google.com/maps?q=7.1493245,125.6853423&z=15&output=embed" as string | null,
+    /** Google Maps link for directions (the same pin). */
+    mapLink: "https://maps.google.com/?cid=15812909717188321034" as string | null,
+    /** Coordinates for local SEO (the same pin). */
+    geo: { lat: 7.1493245, lng: 125.6853423 } as { lat: number; lng: number } | null,
   },
   contact: {
     /** Primary phone (supplied by the owner). */
