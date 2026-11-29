@@ -39,7 +39,7 @@ export const defaultOgImage = "/assets/og/og-default.jpg";
  * Google Search Console "HTML tag" verification code: only the content="..." value.
  * Leave null until the owner copies it from Search Console.
  */
-export const googleSiteVerification: string | null = null;
+export const googleSiteVerification: string | null = "i9NG6YwE0fyl_k7zpAJgtlR-j8OinrWxACWsyBl2jSQ";
 
 /** Local phone like "0953 377 3225" → "+63 953 377 3225" (the format Google expects). */
 export const intlPhone = (local: string) => local.trim().replace(/^0/, "+63 ");
