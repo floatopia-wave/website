@@ -17,18 +17,28 @@ const legacy={'Bookings':mkSheet([['h'],['h2'],[new Date(D1+'T00:00:00+08:00'),.
 legacy.Bookings.notes={3:'Birthday group\r\nBringing own cake'};
 let files=[], telegram=0, tg=[];
 const PROPS={WEBSITE_API_SECRET:'s3cret',PAYMENT_FOLDER_ID:'F',RECEIPT_FOLDER_ID:'R'};
+const CALS=[], TRIGGERS=[]; let calOps=0;
+function mkCal(name,opts){const c={id:'cal'+(CALS.length+1),name,opts,events:[],getId(){return this.id},getName(){return this.name},
+ getEvents(a,b){return this.events.filter(e=>e.start<b&&e.end>a)},
+ createEvent(title,start,end,o){calOps++;const cal=this;const e={title,start,end,desc:o.description||'',loc:o.location,tags:{},
+  getTitle(){return this.title},setTitle(v){calOps++;this.title=v},getDescription(){return this.desc},setDescription(v){calOps++;this.desc=v},
+  getStartTime(){return this.start},getEndTime(){return this.end},setTime(a,b){calOps++;this.start=a;this.end=b},
+  getTag(k){return this.tags[k]??null},setTag(k,v){this.tags[k]=v},deleteEvent(){calOps++;cal.events.splice(cal.events.indexOf(this),1)}};
+  this.events.push(e);return e}};CALS.push(c);return c}
 const ctx={console,
  SpreadsheetApp:{getActiveSpreadsheet:()=>({getSheetByName:n=>tabs[n]}),openById:id=>{if(id!=='OLD')throw new Error('no access');return {getSheetByName:n=>legacy[n],getSpreadsheetTimeZone:()=>'Asia/Manila'}},flush(){}},
- PropertiesService:{getScriptProperties:()=>({getProperty:k=>PROPS[k]||null,setProperty(k,v){PROPS[k]=v}})},
+ PropertiesService:{getScriptProperties:()=>({getProperty:k=>PROPS[k]||null,setProperty(k,v){PROPS[k]=v},deleteProperty(k){delete PROPS[k]}})},
  LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},
  DriveApp:{getFolderById:()=>({createFile:b=>{files.push(b);const id=b.pdf?'1RcPt'+files.length+'xxxxxxxxxxxxxxxxxxxxxxxx':'1AbCdEfGhIjKlMnOpQrStUvWxYz012345';return {getUrl:()=>'https://drive.google.com/file/d/'+id+'/view',setDescription(){},getName:()=>b.name||'p.png',getBlob:()=>({getContentType:()=>b.pdf?'application/pdf':'image/png',getBytes:()=>[1,2,3]})}}}),getFileById:id=>({getName:()=>id.startsWith('1RcPt')?'Receipt.pdf':'p.png',getUrl:()=>'https://drive.google.com/file/d/'+id+'/view',getBlob:()=>({getContentType:()=>id.startsWith('1RcPt')?'application/pdf':'image/png',getBytes:()=>[1,2,3]})})},
  Utilities:{formatDate:(d,tz,f)=>new Date(d.getTime()+8*3600e3).toISOString().slice(0,10),base64Decode:s=>Buffer.from(s,'base64'),base64Encode:b=>Buffer.from(b.map(x=>x&255)).toString('base64'),
   newBlob:(b,m,n)=>({b,m,n,getBytes:()=>Array.from(Buffer.from(String(b),'utf8')).map(x=>x>127?x-256:x),getAs(t){htmls.push(String(b));return {pdf:true,t,setName(x){this.name=x},getName(){return this.name}}}}),
   computeHmacSha256Signature:(v,k)=>Array.from(crypto.createHmac('sha256',Buffer.from(k.map(x=>x&255))).update(Buffer.from(v.map(x=>x&255))).digest()).map(x=>x>127?x-256:x),
   computeDigest:(alg,s)=>Array.from(crypto.createHash('sha256').update(String(s)).digest()).map(x=>x>127?x-256:x),DigestAlgorithm:{SHA_256:'sha256'},
-  getUuid:()=>crypto.randomUUID()},
+  getUuid:()=>crypto.randomUUID(),sleep(){},parseDate:(str,tz,f)=>new Date(str.replace(' ','T')+':00+08:00')},
  CacheService:{getScriptCache:()=>({get:k=>CACHE[k]??null,put(k,v){CACHE[k]=v},remove(k){delete CACHE[k]}})},
  UrlFetchApp:{fetch(u,o){telegram++;tg.push({m:u.split('/').pop(),p:typeof o.payload==='string'?JSON.parse(o.payload):o.payload});return {getContentText:()=>'{}'}}},
+ CalendarApp:{getCalendarById:id=>CALS.find(c=>c.id===id)||null,getCalendarsByName:n=>CALS.filter(c=>c.name===n),createCalendar:(n,o)=>mkCal(n,o)},
+ ScriptApp:{getProjectTriggers:()=>TRIGGERS.slice(),deleteTrigger:t=>TRIGGERS.splice(TRIGGERS.indexOf(t),1),newTrigger:fn=>({timeBased:()=>({everyMinutes:m=>({create:()=>{const t={fn,m,getHandlerFunction:()=>fn};TRIGGERS.push(t);return t}})})})},
  ContentService:{createTextOutput:t=>({t,setMimeType(){return JSON.parse(t)}}),MimeType:{JSON:1}},
 };
 vm.createContext(ctx); vm.runInContext(src,ctx);
@@ -134,4 +144,36 @@ ok(sp({action:'staffActivityLog',...OS}).entries.length>5,'owner reads activity 
 for(let i=0;i<5;i++) sp({action:'staffLogin',email:'owner@x.com',password:'nope-nope-nope'});
 ok(sp({action:'staffLogin',email:'owner@x.com',password:'Owner-pass-9876'}).code==='locked','5 wrong tries lock the account');
 tabs.Staff.rows[1][3]=false; ok(sp({action:'staffListBookings',...S}).code==='unauthorized','deactivated staff signed out immediately');
+// ---- google calendar
+const ownerUpd=(ref,from,to)=>sp({action:'staffUpdateBooking',...OS,reference:ref,expectedStatus:from,status:to});
+let pendCal=tabs.Bookings.rows.find(x=>x[4]==='Pending Payment Verification');
+ownerUpd(pendCal[0],pendCal[4],'Confirmed'); ok(CALS.length===0&&!PROPS.CALENDAR_ID,'no calendar activity before setup');
+legacy.Bookings.rows.push(['',"LEA GRANIL",'09170000000',...Array(11).fill(''),'Reschedule sa Summer']);
+legacy.Bookings.rows.push([add(50),'Maria Santos','9181112222','TX9',...Array(6).fill(''),4500,2000,'','GCash','Confirmed','','','FW-ABC123']);
+ctx.setupCalendarSync(); ctx.setupCalendarSync();
+const CAL0=CALS[0], evs=()=>CAL0.events, tagged=k=>evs().filter(e=>e.tags.floatopiaKey===k);
+ok(CALS.length===1&&CAL0.name==='Floatopia Bookings'&&PROPS.CALENDAR_ID===CAL0.id,'setup creates one "Floatopia Bookings" calendar, reused on second run');
+ok(TRIGGERS.length===1&&TRIGGERS[0].fn==='syncCalendar'&&TRIGGERS[0].m===15,'one 15-minute sync trigger');
+const approved=tabs.Bookings.rows.slice(1).filter(r=>['Confirmed','Upcoming','Checked In','Completed'].includes(r[4])&&String(r[3])>=today);
+const webEvs=evs().filter(e=>/^web:/.test(e.tags.floatopiaKey)), calEvs=evs().filter(e=>/^cal:/.test(e.tags.floatopiaKey));
+ok(webEvs.length===approved.length&&approved.every(r=>tagged('web:'+r[0]).length===1),'every approved website booking on the calendar once ('+webEvs.length+')');
+ok(!tabs.Bookings.rows.some(r=>r[4]==='Pending Payment Verification'&&tagged('web:'+r[0]).length),'pending bookings not on the calendar');
+ok(calEvs.length===3&&tagged('cal:FW-ABC123').length===1,'old sheet: confirmed + blank + Maria added, cancelled skipped');
+ok(!evs().some(e=>/LEA GRANIL/.test(e.title)),'row with no date (Reschedule sa Summer) left alone');
+const maria=tagged('cal:FW-ABC123')[0]; ok(maria.title==='Maria Santos'&&maria.start.toISOString()===add(50)+'T00:00:00.000Z'&&maria.end.toISOString()===add(50)+'T08:00:00.000Z'&&/Contact: 09181112222/.test(maria.desc)&&/Downpayment: ₱2,000 via GCash/.test(maria.desc),'event 8 AM to 4 PM Manila with contact and payment details');
+const nEv=evs().length; calOps=0; ctx.syncCalendar(); ok(evs().length===nEv&&calOps===0,'second sync changes nothing (no duplicates)');
+CAL0.createEvent('Staff meeting',maria.start,maria.end,{}); const manual=evs().length;
+legacy.Bookings.rows[legacy.Bookings.rows.length-1][0]=add(55); ctx.syncCalendar();
+ok(evs().length===manual&&tagged('cal:FW-ABC123')[0].start.toISOString()===add(55)+'T00:00:00.000Z','rescheduled old-sheet booking moves, not copied');
+ok(evs().some(e=>e.title==='Staff meeting'),'events added by hand are never touched');
+legacy.Bookings.rows[legacy.Bookings.rows.length-1][14]='Cancelled'; ctx.syncCalendar(); ok(!tagged('cal:FW-ABC123').length,'cancelled in old sheet -> removed');
+const webRef=approved[0][0]; ownerUpd(webRef,approved[0][4],'Cancelled'); ok(!tagged('web:'+webRef).length,'cancelling on the staff page removes the event straight away');
+ownerUpd(webRef,'Cancelled','Confirmed'); ok(tagged('web:'+webRef).length===1,'re-activating puts it back');
+tabs.Bookings.rows.find(x=>x[0]===webRef)[3]=add(60); ctx.syncCalendar(); ok(tagged('web:'+webRef).length===1&&tagged('web:'+webRef)[0].start.toISOString()===add(60)+'T00:00:00.000Z','date changed in the sheet -> event moved');
+r=post({action:'submitBooking',secret:'s3cret',booking:{...base,submissionId:'caltest-0001',date:add(70)}}); ok(!tagged('web:'+r.reference).length,'new booking waits for approval');
+tap('WB|APPROVE|'+r.reference); ok(tagged('web:'+r.reference).length===1&&/website/.test(tagged('web:'+r.reference)[0].title),'Telegram approve adds the event straight away');
+const dup=tagged('web:'+r.reference)[0]; const d2=CAL0.createEvent(dup.title,dup.start,dup.end,{}); d2.setTag('floatopiaKey','web:'+r.reference); ctx.syncCalendar(); ok(tagged('web:'+r.reference).length===1,'accidental duplicate cleaned up');
+const nCal=calEvs.length&&evs().filter(e=>/^cal:/.test(e.tags.floatopiaKey)).length; tabs.Config.rows[11][1]='MISSING'; ctx.syncCalendar(); tabs.Config.rows[11][1]='OLD';
+ok(evs().filter(e=>/^cal:/.test(e.tags.floatopiaKey)).length===nCal,'old sheet unreadable -> its events are kept, not deleted');
+ctx.stopCalendarSync(); ok(TRIGGERS.length===0&&!PROPS.CALENDAR_ID,'stopCalendarSync turns it off');
 console.log(JSON.stringify(tabs.Bookings.rows[1]));

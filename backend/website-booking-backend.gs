@@ -26,9 +26,13 @@
  *   WEB_APP_URL          optional. This script's /exec URL, used by setupTelegramButtons().
  *   TELEGRAM_WEBHOOK_SECRET  set automatically by setupTelegramButtons().
  *   RECEIPT_FOLDER_ID    optional. Drive folder for PDF receipts. Created on the first approval if blank.
+ *   CALENDAR_ID          set by setupCalendarSync(). The shared "Floatopia Bookings" Google Calendar.
  *
  * Receipts: approving a deposit (Telegram button or staff page) creates a PDF receipt, saves it in the
  * receipts folder, writes its link in the Bookings "Receipt" column and sends the PDF to the Telegram group.
+ *
+ * Google Calendar: run setupCalendarSync() once. Approved website bookings and the existing calendar sheet's
+ * bookings then appear on the "Floatopia Bookings" calendar and stay in step (see the google calendar section).
  *
  * Approve / Reject buttons need a bot of their own: a Telegram bot sends button taps to one
  * webhook only, and the existing script owns the existing bot's webhook. Use a second bot
@@ -503,6 +507,7 @@ function handleTelegramCallback_(cq) {
   }
   const r = reviewBooking_(reference, action === 'APPROVE' ? 'Confirmed' : 'Rejected', who);
   tgAnswer_(cq.id, r.message, !r.success);
+  if (r.success) syncWebsiteBookingToCalendar_(reference);
   if (r.success || r.alreadyReviewed) {
     tgSetKeyboard_(chatId, messageId, { inline_keyboard: [] });
     if (r.success) tgSend_(chatId, (action === 'APPROVE' ? '✅ ' : '❌ ') + r.message, messageId);
@@ -728,6 +733,246 @@ function makeReceiptFor(reference) {
   console.log(JSON.stringify(afterApproval_(ref, null, null)));
 }
 
+// ---------------------------------------------------------------- google calendar
+
+/**
+ * Keeps a shared Google Calendar ("Floatopia Bookings") in step with bookings, so staff can see the
+ * schedule on their phones. Off until setupCalendarSync() has been run once (it sets CALENDAR_ID).
+ *
+ * What goes on the calendar (from today onward):
+ *   - website bookings once approved (Confirmed, Upcoming, Checked In, Completed);
+ *   - bookings in the existing "Floatopia Waves Calendar" sheet that aren't Cancelled / Rejected.
+ *     Rows without a date (e.g. "Reschedule sa Summer") are skipped until they get one.
+ * Each event carries a hidden tag (CAL.TAG) naming the booking it belongs to, so a booking is only ever on
+ * the calendar once: syncs update that event in place, move it when the date changes and delete it when the
+ * booking is cancelled or rejected. Events staff add by hand have no tag and are never touched.
+ *
+ * Approvals and status changes update the calendar straight away; syncCalendar() also runs every
+ * 15 minutes (trigger made by setupCalendarSync) to pick up edits made directly in either sheet.
+ */
+const CAL = {
+  NAME: 'Floatopia Bookings',
+  TAG: 'floatopiaKey',
+  APPROVED: ['confirmed', 'upcoming', 'checked in', 'completed'],
+  LEGACY_SKIP: ['cancelled', 'canceled', 'rejected'],
+  WINDOW_DAYS: 800,
+  MAX_CHANGES_PER_RUN: 120,
+  PAUSE_MS: 250,
+  LOCATION: 'Floatopia Waves, Samal Island',
+  STAFF_URL: 'https://www.floatopia-wave.online/staff',
+};
+
+/** The bookings calendar, or null when calendar sync hasn't been set up. */
+function bookingsCalendar_() {
+  const id = PropertiesService.getScriptProperties().getProperty('CALENDAR_ID');
+  if (!id) return null;
+  const cal = CalendarApp.getCalendarById(id);
+  if (!cal) throw new Error('The bookings calendar (CALENDAR_ID) could not be opened.');
+  return cal;
+}
+
+/** Start and end Date of a booking day, from Config startTime / endTime (e.g. "8:00 AM"). */
+function bookingTimes_(ymd, cfg) {
+  const parse = function (t) {
+    const m = String(t).trim().toUpperCase().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/);
+    if (!m) return null;
+    let h = Number(m[1]) % 12;
+    if (m[3] === 'PM') h += 12;
+    if (!m[3]) h = Number(m[1]);
+    return ('0' + h).slice(-2) + ':' + (m[2] || '00');
+  };
+  const s = parse(cfg.startTime) || '08:00', e = parse(cfg.endTime) || '16:00';
+  return {
+    start: Utilities.parseDate(ymd + ' ' + s, cfg.timezone, 'yyyy-MM-dd HH:mm'),
+    end: Utilities.parseDate(ymd + ' ' + e, cfg.timezone, 'yyyy-MM-dd HH:mm'),
+  };
+}
+
+function peso_(v) { return v == null || v === '' ? '' : '₱' + Number(v).toLocaleString('en-US'); }
+
+/** The calendar event a website booking should have, or null if it shouldn't be on the calendar. */
+function websiteEvent_(b, cfg) {
+  if (!b.date || CAL.APPROVED.indexOf(String(b.status).toLowerCase()) < 0) return null;
+  const lines = [
+    'Website booking ' + b.reference,
+    'Status: ' + b.status + (b.paymentStatus ? ' · Payment: ' + b.paymentStatus : ''),
+    'Mobile: ' + b.mobile,
+    b.email ? 'Email: ' + b.email : '',
+    'Guests: ' + (b.guests == null ? '' : b.guests) + (b.extraGuests ? ' (' + b.extraGuests + ' extra)' : ''),
+    'Rentals: ' + (b.rentals || 'none'),
+    'Total: ' + peso_(b.total) + ' · Paid: ' + peso_(b.amountSent) + (b.paymentMethod ? ' via ' + b.paymentMethod : '') + ' · Balance: ' + peso_(b.balance),
+    b.staffNotes ? 'Notes: ' + b.staffNotes : '',
+    '',
+    'Staff page: ' + CAL.STAFF_URL,
+  ];
+  return {
+    key: 'web:' + b.reference, date: b.date,
+    title: b.name + (b.guests ? ' · ' + b.guests + ' pax' : '') + ' (website)',
+    description: lines.filter(function (l, i) { return l !== '' || i === lines.length - 2; }).join('\n'),
+  };
+}
+
+/** The calendar event an existing-calendar booking should have, or null. */
+function legacyEvent_(b) {
+  const status = String(b.status || '').trim();
+  if (!b.date || CAL.LEGACY_SKIP.indexOf(status.toLowerCase()) >= 0) return null;
+  const hasId = b.reference && b.reference.indexOf('CAL-ROW-') !== 0;
+  const key = 'cal:' + (hasId ? b.reference : hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+    [b.date, String(b.name).toLowerCase(), b.mobile].join('|'))).slice(0, 16));
+  const lines = [
+    'Booking from the Floatopia Waves Calendar sheet' + (hasId ? ' · ' + b.reference : ''),
+    'Status: ' + (status || '(blank)'),
+    b.mobile ? 'Contact: ' + b.mobile : '',
+    b.cottageRate != null ? 'Rate: ' + peso_(b.cottageRate) : '',
+    b.amountSent != null ? 'Downpayment: ' + peso_(b.amountSent) + (b.paymentMethod ? ' via ' + b.paymentMethod : '') : '',
+    b.balance != null ? 'Balance: ' + peso_(b.balance) : '',
+    b.paymentReference ? 'Transaction ref: ' + b.paymentReference : '',
+    '',
+    'Edit this booking in the calendar sheet, not here. Changes show up here within 15 minutes.',
+  ];
+  const tentative = status && ['confirmed', 'upcoming', 'checked in', 'completed'].indexOf(status.toLowerCase()) < 0;
+  return {
+    key: key, date: b.date,
+    title: (b.name || 'Booking') + (tentative ? ' (' + status.toLowerCase() + ')' : ''),
+    description: lines.filter(function (l, i) { return l !== '' || i === lines.length - 2; }).join('\n'),
+  };
+}
+
+/** Our tagged events from today onward, grouped by key: { key: [CalendarEvent, ...] }. */
+function taggedEvents_(cal, cfg, untilYmd) {
+  const from = Utilities.parseDate(todayKey_(cfg.timezone) + ' 00:00', cfg.timezone, 'yyyy-MM-dd HH:mm');
+  const to = Utilities.parseDate(untilYmd + ' 23:59', cfg.timezone, 'yyyy-MM-dd HH:mm');
+  const out = {};
+  cal.getEvents(from, to).forEach(function (ev) {
+    const k = ev.getTag(CAL.TAG);
+    if (k) (out[k] = out[k] || []).push(ev);
+  });
+  return out;
+}
+
+/** Makes the calendar match `want` for one key. Returns 'created' | 'updated' | 'deleted' | ''. */
+function applyEvent_(cal, cfg, key, want, existing) {
+  const evs = existing || [];
+  // Extras (e.g. two syncs that ran at the same moment) are removed so a booking shows once.
+  for (let i = 1; i < evs.length; i++) evs[i].deleteEvent();
+  const ev = evs[0];
+  if (!want) {
+    if (!ev) return evs.length > 1 ? 'deleted' : '';
+    ev.deleteEvent();
+    return 'deleted';
+  }
+  const t = bookingTimes_(want.date, cfg);
+  if (!ev) {
+    const made = cal.createEvent(want.title, t.start, t.end, { description: want.description, location: CAL.LOCATION });
+    made.setTag(CAL.TAG, key);
+    return 'created';
+  }
+  let changed = evs.length > 1;
+  if (ev.getTitle() !== want.title) { ev.setTitle(want.title); changed = true; }
+  if (ev.getDescription() !== want.description) { ev.setDescription(want.description); changed = true; }
+  if (ev.getStartTime().getTime() !== t.start.getTime() || ev.getEndTime().getTime() !== t.end.getTime()) {
+    ev.setTime(t.start, t.end); changed = true;
+  }
+  return changed ? 'updated' : '';
+}
+
+/** Right after a website booking's status changes: put it on, update it, or take it off the calendar. */
+function syncWebsiteBookingToCalendar_(reference) {
+  try {
+    const cal = bookingsCalendar_();
+    if (!cal) return;
+    const cfg = readConfig_();
+    const row = sheetRows_(ss_().getSheetByName(WB.TABS.BOOKINGS), 2).filter(function (r) { return String(r[0]) === reference; })[0];
+    if (!row) return;
+    const b = bookingFromRow_(row, cfg.timezone);
+    const key = 'web:' + reference;
+    const existing = taggedEvents_(cal, cfg, addDays_(todayKey_(cfg.timezone), CAL.WINDOW_DAYS))[key];
+    const res = applyEvent_(cal, cfg, key, websiteEvent_(b, cfg), existing);
+    if (res) log_('calendar', String(row[1]), reference, res, b.date + ' · ' + b.status);
+  } catch (err) {
+    console.error('calendar ' + reference + ': ' + (err && err.stack || err));
+    log_('calendar', '', reference, 'error', String(err && err.message || err));
+  }
+}
+
+/**
+ * Full sync: every booking from today onward, both sheets. Runs every 15 minutes once set up, and can be
+ * run by hand from the editor. Safe to run any number of times: it never makes a second event for a booking.
+ */
+function syncCalendar() {
+  const cal = bookingsCalendar_();
+  if (!cal) { console.log('Calendar sync is not set up yet. Run setupCalendarSync first.'); return null; }
+  const cfg = readConfig_();
+  const today = todayKey_(cfg.timezone);
+  const want = {};
+  const addWant = function (e) {
+    if (!e || e.date < today) return;
+    let k = e.key, n = 2;
+    while (want[k]) k = e.key + '#' + (n++);
+    e.key = k;
+    want[k] = e;
+  };
+
+  sheetRows_(ss_().getSheetByName(WB.TABS.BOOKINGS), 2).forEach(function (r) {
+    if (String(r[0]).trim()) addWant(websiteEvent_(bookingFromRow_(r, cfg.timezone), cfg));
+  });
+  const legacy = cfg.legacyCalendarSheetId ? legacyBookings_(cfg) : { bookings: [], error: '' };
+  legacy.bookings.slice().sort(function (a, b) { return a.legacyRow - b.legacyRow; }).forEach(function (b) { addWant(legacyEvent_(b)); });
+
+  let until = addDays_(today, CAL.WINDOW_DAYS);
+  Object.keys(want).forEach(function (k) { if (want[k].date > until) until = want[k].date; });
+  const have = taggedEvents_(cal, cfg, until);
+
+  const counts = { created: 0, updated: 0, deleted: 0, errors: 0, left: 0 };
+  let done = 0;
+  const keys = Object.keys(want).concat(Object.keys(have).filter(function (k) { return !want[k]; }));
+  keys.forEach(function (k) {
+    // If the old sheet couldn't be read, don't take its bookings off the calendar.
+    if (!want[k] && legacy.error && k.indexOf('cal:') === 0) return;
+    if (done >= CAL.MAX_CHANGES_PER_RUN) { counts.left++; return; }
+    try {
+      const res = applyEvent_(cal, cfg, k, want[k] || null, have[k]);
+      if (res) { counts[res]++; done++; Utilities.sleep(CAL.PAUSE_MS); }
+    } catch (err) {
+      counts.errors++;
+      console.error('calendar ' + k + ': ' + (err && err.message || err));
+    }
+  });
+  const summary = counts.created + ' added, ' + counts.updated + ' updated, ' + counts.deleted + ' removed' +
+    (counts.errors ? ', ' + counts.errors + ' failed' : '') + (counts.left ? ', ' + counts.left + ' left for the next run' : '') +
+    (legacy.error ? ' · old calendar sheet could not be read' : '');
+  if (counts.created || counts.updated || counts.deleted || counts.errors || legacy.error) log_('calendarSync', '', '', counts.errors || legacy.error ? 'partial' : 'ok', summary);
+  console.log('Calendar sync: ' + summary + ' · ' + Object.keys(want).length + ' bookings on the calendar from ' + today);
+  return counts;
+}
+
+/**
+ * Run ONCE from the editor. Creates the "Floatopia Bookings" calendar (or reuses it), adds every booking
+ * from today onward, and turns on the 15-minute sync. Safe to run again: no duplicates, one trigger.
+ */
+function setupCalendarSync() {
+  const props = PropertiesService.getScriptProperties();
+  const cfg = readConfig_();
+  let cal = props.getProperty('CALENDAR_ID') ? CalendarApp.getCalendarById(props.getProperty('CALENDAR_ID')) : null;
+  if (!cal) {
+    const found = CalendarApp.getCalendarsByName(CAL.NAME);
+    cal = found.length ? found[0] : CalendarApp.createCalendar(CAL.NAME, { timeZone: cfg.timezone, summary: 'Floatopia Waves bookings, kept up to date by the website booking script.' });
+    props.setProperty('CALENDAR_ID', cal.getId());
+  }
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'syncCalendar') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('syncCalendar').timeBased().everyMinutes(15).create();
+  const counts = syncCalendar();
+  console.log('Done. Calendar "' + cal.getName() + '" is ready and syncs every 15 minutes.' +
+    (counts && counts.left ? ' Some bookings are still being added; the rest will appear within the next runs.' : ''));
+}
+
+/** Turns the automatic sync off. The calendar and its events stay as they are. */
+function stopCalendarSync() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'syncCalendar') ScriptApp.deleteTrigger(t); });
+  PropertiesService.getScriptProperties().deleteProperty('CALENDAR_ID');
+  console.log('Calendar sync is off. Run setupCalendarSync to turn it back on.');
+}
+
 // ---------------------------------------------------------------- staff dashboard
 
 /** Every staff* action after sign-in: secret already checked by doPost; here the session is checked against the Staff tab. */
@@ -753,6 +998,7 @@ function staffAction_(body) {
         paymentStatus: body.paymentStatus == null ? null : String(body.paymentStatus),
         notes: body.notes == null ? null : String(body.notes),
       }, who, 'staffUpdate');
+      if (r.success && !r.unchanged) syncWebsiteBookingToCalendar_(reference);
       if (r.success && r.approved) {
         const rc = afterApproval_(reference, null, null);
         r.receipt = rc.success ? 'created' : 'failed';

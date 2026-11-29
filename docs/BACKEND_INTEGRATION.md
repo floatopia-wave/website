@@ -76,6 +76,31 @@ Taps: **✅ Approve deposit** sets Status = Confirmed, Payment Status = Verified
 **❌ Reject payment** asks "Yes, reject?" first, then sets Rejected, which frees the date. Only people in
 `TELEGRAM_ALLOWED_USER_IDS` can tap; a booking that's already reviewed can't be changed from Telegram.
 
+## Google Calendar
+
+Bookings also appear on a shared Google Calendar, **Floatopia Bookings**, so staff can see the schedule on
+their phones. Nothing is written back to either sheet; the sheets stay the source of truth.
+
+- **What's on it (today onward):** website bookings once approved (Confirmed, Upcoming, Checked In,
+  Completed), and every booking in the existing **Floatopia Waves Calendar** sheet that isn't Cancelled or
+  Rejected. Pending/other statuses from the old sheet show their status in the title, e.g. "Ana (pending)".
+  Rows with no date (e.g. "Reschedule sa Summer") are skipped until they get one.
+- **Each event:** 8:00 AM to 4:00 PM (Config `startTime` / `endTime`), title = name and guests, description =
+  reference, status, mobile, rentals, total / paid / balance and notes.
+- **Staying in step:** approving, rejecting or changing a status (Telegram buttons or the staff page) updates the
+  calendar straight away. `syncCalendar` also runs every 15 minutes to pick up edits made directly in either
+  sheet: a new date moves the event, Cancelled/Rejected removes it.
+- **No duplicates:** each event carries a hidden tag naming its booking, so a sync updates that event instead of
+  adding another, and cleans up any accidental copy. Events staff add by hand have no tag and are never touched.
+  If the old sheet can't be read, its events are left as they are rather than deleted.
+
+Setup (once): paste the script, save, run **`setupCalendarSync`** in the editor and approve the new Calendar
+permission, then **Deploy → Manage deployments → Edit → Version: New version → Deploy**. It creates the calendar
+(stored as `CALENDAR_ID`), adds every booking from today onward and turns on the 15-minute trigger. Running it
+again is safe. Share the calendar from Google Calendar → **Settings and sharing → Share with specific people**
+(staff Google accounts, "See all event details"). Events include guests' mobile numbers, so share it with staff
+only and don't make it public. `stopCalendarSync` turns the sync off and leaves the calendar as it is.
+
 ## Staff dashboard (/staff)
 
 Staff manage website bookings at **www.floatopia-wave.online/staff**: approve or reject deposits, change status
@@ -145,6 +170,6 @@ the existing script to also count the new sheet; (c) move all booking channels t
 
 ## Offline checks
 
-`npm run test:backend` runs the script against fake Sheets/Drive/Lock/Telegram services (69 checks, including Telegram buttons, extra-guest pricing and the staff dashboard actions: secret, config,
+`npm run test:backend` runs the script against fake Sheets/Drive/Lock/Telegram services (89 checks, including Google Calendar sync, Telegram buttons, extra-guest pricing and the staff dashboard actions: secret, config,
 legacy merge, blocked dates, price tamper, inactive rental, dry run, save, duplicate, date full, validation,
 fail-closed).
