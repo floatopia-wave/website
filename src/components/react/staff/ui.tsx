@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { StickyNote, X } from "lucide-react";
 import { PENDING } from "@/lib/staff-types";
 
 const TONES: Record<string, string> = {
@@ -14,6 +14,12 @@ const TONES: Record<string, string> = {
   "paid and done": "bg-deep-900/5 text-muted ring-deep-900/15",
   pending: "bg-sun-300/70 text-deep-900 ring-sun-500/60",
 };
+
+/** One-line preview of a booking's note (for existing-calendar rows, the note on the name cell in the sheet). */
+export function NotePreview({ note }: { note: string }) {
+  if (!note) return null;
+  return <div className="mt-1 flex items-start gap-1 text-xs text-deep-800" title={note}><StickyNote size={12} className="mt-0.5 shrink-0 text-sun-500" aria-label="Note" /><span className="line-clamp-1">{note}</span></div>;
+}
 
 export function CalendarTag() {
   return <span className="inline-flex items-center rounded-full bg-deep-600/10 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-deep-700">Existing calendar</span>;

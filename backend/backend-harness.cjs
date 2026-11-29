@@ -1,7 +1,7 @@
 const fs=require('fs'), vm=require('vm'), crypto=require('crypto'); const CACHE={}; const htmls=[];
 const src=fs.readFileSync(require('path').join(__dirname,'website-booking-backend.gs'),'utf8');
 function mkSheet(rows){return {rows, getLastRow(){return this.rows.length}, getLastColumn(){return Math.max(1,...this.rows.map(r=>r.length))},
- getRange(r,c,nr=1,nc=1){const sh=this;return {setValue(v){(sh.rows[r-1]=sh.rows[r-1]||[])[c-1]=v},getValue(){return (sh.rows[r-1]||[])[c-1]},getValues(){const out=[];for(let i=0;i<nr;i++){const row=sh.rows[r-1+i]||[];out.push(Array.from({length:nc},(_,j)=>row[c-1+j]===undefined?'':row[c-1+j]))}return out},
+ getRange(r,c,nr=1,nc=1){const sh=this;return {setValue(v){(sh.rows[r-1]=sh.rows[r-1]||[])[c-1]=v},getValue(){return (sh.rows[r-1]||[])[c-1]},getNotes(){const out=[];for(let i=0;i<nr;i++){const n=(sh.notes||{})[r+i]||'';out.push(Array.from({length:nc},(_,j)=>c+j===2?n:''))}return out},getValues(){const out=[];for(let i=0;i<nr;i++){const row=sh.rows[r-1+i]||[];out.push(Array.from({length:nc},(_,j)=>row[c-1+j]===undefined?'':row[c-1+j]))}return out},
   setValues(v){v.forEach((row,i)=>{const t=(sh.rows[r-1+i]=sh.rows[r-1+i]||[]);row.forEach((x,j)=>{t[c-1+j]=x})})}}},
  appendRow(r){this.rows.push(r)}, deleteRow(n){this.rows.splice(n-1,1)}}}
 const today=new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
@@ -14,6 +14,7 @@ const tabs={
  'Bookings':mkSheet([['Reference']]),'Booking Items':mkSheet([['R']]),'Blocked Dates':mkSheet([['D'],[D3,'','typhoon']]),'Activity Log':mkSheet([['T']]),'Staff':mkSheet([['Email']]),
 };
 const legacy={'Bookings':mkSheet([['h'],['h2'],[new Date(D1+'T00:00:00+08:00'),...Array(13).fill(''),'Confirmed'],[D1,...Array(13).fill(''),'cancelled'],[D2,...Array(13).fill(''),'']])};
+legacy.Bookings.notes={3:'Birthday group\r\nBringing own cake'};
 let files=[], telegram=0, tg=[];
 const PROPS={WEBSITE_API_SECRET:'s3cret',PAYMENT_FOLDER_ID:'F',RECEIPT_FOLDER_ID:'R'};
 const ctx={console,
@@ -97,6 +98,7 @@ ok(sp({action:'staffListBookings',...S}).code==='unauthorized','old session ends
 S.staffSession=C.session;
 let B=sp({action:'staffListBookings',...S}); ok(B.success&&B.bookings.length>=5&&B.bookings[0].items.length===1&&B.user.email==='ana@x.com','staff list bookings with items');
 const lb=B.bookings.filter(b=>b.origin==='calendar'); ok(lb.length===3&&lb.some(b=>b.status==='cancelled')&&lb.every(b=>b.legacyRow&&b.source==='Existing calendar')&&B.bookings.filter(b=>b.origin==='website').length>=5,'existing calendar bookings listed read-only, today onward, cancelled kept with status');
+ok(lb.find(b=>b.legacyRow===3).staffNotes==='Birthday group\nBringing own cake'&&lb.filter(b=>b.legacyRow!==3).every(b=>b.staffNotes===''),'name-cell notes from the existing calendar come through as staff notes');
 ok(tabs.Bookings.rows.every(r=>!String(r[0]).startsWith('CAL-')),'nothing copied into the website sheet');
 ok(!JSON.stringify(B).includes('Password')&&!('hash' in B.user),'no password data in responses');
 ok(sp({action:'staffListBookings',staffEmail:'ana@x.com',staffSession:'forged'}).code==='unauthorized','forged session refused');

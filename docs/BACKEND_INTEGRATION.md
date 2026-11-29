@@ -99,6 +99,8 @@ Existing-calendar bookings: `staffListBookings` also returns today-onward rows f
 staff see Messenger and walk-in groups next to website bookings in Overview, Bookings, Calendar and the
 manifest. They are never copied into this sheet: availability already counts them, so a copy would double-count
 the date and go stale. Edit them in the calendar sheet as before.
+The note on each guest's name cell (column B, Insert → Note) comes through as `staffNotes`, shown read-only
+on the booking, in the bookings list and on the manifest. Threaded comments are not notes and are not read.
 
 Adding staff: in the bookings sheet, **Floatopia Staff → Add staff member or reset password…**. It asks for the
 email, a display name and whether they are an Owner, then shows a temporary password once. Send it privately;

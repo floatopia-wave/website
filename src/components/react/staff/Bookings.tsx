@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, Search } from "lucide-react";
 import { fromCalendar, isBlocking, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
 import { csvDownload, fmtDate, fmtDateTime, peso } from "./lib";
-import { Button, CalendarTag, Card, inputCls, inlineInputCls, PayBadge, StatusBadge } from "./ui";
+import { Button, CalendarTag, Card, inputCls, inlineInputCls, NotePreview, PayBadge, StatusBadge } from "./ui";
 import { BookingRow } from "./Overview";
 
 type When = "upcoming" | "past" | "all";
@@ -113,7 +113,7 @@ export default function Bookings({ data, onOpen, initialFilter, onFilterUsed }: 
             {rows.map((b) => (
               <tr key={b.reference} onClick={() => onOpen(b.reference)} className="cursor-pointer hover:bg-foam-100">
                 <td className="px-4 py-3 whitespace-nowrap">{fmtDate(b.date)}</td>
-                <td className="px-4 py-3"><button className="text-left font-bold hover:underline" onClick={(e) => { e.stopPropagation(); onOpen(b.reference); }}>{b.name}</button><div className="text-xs text-muted">{b.mobile}</div></td>
+                <td className="px-4 py-3"><button className="text-left font-bold hover:underline" onClick={(e) => { e.stopPropagation(); onOpen(b.reference); }}>{b.name}</button><div className="text-xs text-muted">{b.mobile}</div><NotePreview note={b.staffNotes} /></td>
                 <td className="px-4 py-3"><div className="flex flex-col items-start gap-1"><StatusBadge status={b.status} />{fromCalendar(b) && <CalendarTag />}</div></td>
                 <td className="px-4 py-3"><PayBadge status={b.paymentStatus} /><div className="text-xs text-muted">{b.paymentMethod}</div></td>
                 <td className="px-4 py-3 text-right">{b.guests ?? "—"}</td>
