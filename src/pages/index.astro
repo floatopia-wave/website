@@ -4,6 +4,7 @@ import Media from "@/components/Media.astro";
 import SectionHeading from "@/components/SectionHeading.astro";
 import BookingCta from "@/components/BookingCta.astro";
 import AvailabilitySection from "@/components/AvailabilitySection.astro";
+import TwoCottages from "@/components/TwoCottages.astro";
 import { media, gallery, getMedia } from "@/config/media";
 import { experiences } from "@/config/experiences";
 import { cottage, peso } from "@/config/pricing";
@@ -14,7 +15,7 @@ import { ArrowRight, ArrowUpRight, Sun, Ship, Waves as WavesIcon, Sunset, Users,
 
 const preview = gallery.filter((g) => (g.kind === "image" ? g.src : g.poster.src)).slice(0, 6);
 const why = [
-  { Icon: Anchor, title: "A cottage that actually floats", text: "Not a beachfront table with a sea view. You spend the day on the water itself." },
+  { Icon: Anchor, title: `${cottage.count} cottages that actually float`, text: "Not a beachfront table with a sea view. You spend the day on the water itself, in a cottage that's yours for the day." },
   { Icon: Waves, title: "The ocean is the activity", text: "Jetski, paddle boards and snorkel gear, right from your deck." },
   { Icon: Users, title: `One rate for up to ${cottage.includedGuests}`, text: `${peso(cottage.rate)} covers up to ${cottage.includedGuests} guests, with a free boat ride from Bakhawan Resort. Bigger group? ${peso(cottage.extraGuestFee)} per extra guest.` },
   { Icon: Compass, title: "Adventures you'll retell", text: "The kind of trip your group chat will still be talking about next year." },
@@ -28,6 +29,7 @@ const why = [
       <div class="lg:col-span-7">
         <div class="hero-in flex flex-wrap gap-2" style="--d:0.05s">
           <span class="chip"><Sun size={15} className="text-sun-500" /> {cottage.startTime} – {cottage.endTime}</span>
+          <span class="chip"><Anchor size={15} className="text-sea-600" /> {cottage.count} floating cottages</span>
           <span class="chip">{business.location.area}</span>
           <span class="chip"><Ship size={15} className="text-sea-600" /> Free boat from Bakhawan</span>
         </div>
@@ -70,17 +72,20 @@ const why = [
         <SectionHeading eyebrow="Welcome aboard" title="More than just a <em>floating cottage.</em>" />
         <div class="reveal mt-6 space-y-5 text-lg leading-relaxed text-muted">
           <p>Floatopia Waves is a place to slow down and speed up, often on the same afternoon. One moment you're stretched out on the deck with the water moving gently below. The next you're on a jetski, a paddle board, or face-down in a snorkel mask.</p>
-          <p>Arrive in the morning, spend the whole day surrounded by sea, and head home with sun on your shoulders. It's a small floating world of your own, just off Samal Island.</p>
+          <p>We have <strong class="text-deep-900">{cottage.count} floating cottages</strong>, and each booking gets one all to itself. Arrive in the morning, spend the whole day surrounded by sea, and head home with sun on your shoulders. It's a small floating world of your own, just off Samal Island.</p>
         </div>
         <dl class="reveal mt-10 grid grid-cols-3 divide-x divide-deep-900/10 border-y border-deep-900/10">
           <div class="py-5 pr-4"><dt class="text-xs font-bold uppercase tracking-[0.16em] text-muted">From</dt><dd class="mt-1 font-display text-xl font-semibold sm:text-2xl">{cottage.startTime}</dd></div>
           <div class="px-4 py-5"><dt class="text-xs font-bold uppercase tracking-[0.16em] text-muted">Until</dt><dd class="mt-1 font-display text-xl font-semibold sm:text-2xl">{cottage.endTime}</dd></div>
           <div class="py-5 pl-4"><dt class="text-xs font-bold uppercase tracking-[0.16em] text-muted">Guests</dt><dd class="mt-1 font-display text-xl font-semibold sm:text-2xl">{cottage.includedGuests} incl.</dd></div>
         </dl>
-        <a href="/floating-cottage" class="link-arrow reveal mt-8">Discover the cottage <ArrowRight size={16} /></a>
+        <a href="/floating-cottage" class="link-arrow reveal mt-8">Discover the cottages <ArrowRight size={16} /></a>
       </div>
     </div>
   </section>
+
+  <!-- ============ TWO COTTAGES ============ -->
+  <TwoCottages link class="bg-sand-50" />
 
   <!-- ============ MARQUEE ============ -->
   <div class="-rotate-1 overflow-hidden bg-sea-600 py-4 text-white shadow-card" aria-hidden="true">

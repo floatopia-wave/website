@@ -67,6 +67,10 @@ export const media = {
   "exp.snorkel": img("/assets/watersports/snorkel-underwater", "Underwater shot of a snorkeler in a mask swimming toward the camera", "Underwater or surface shot of snorkeling", "4/5", false, "50% 50%"),
   "exp.relax": img("/assets/activities/swimming-by-the-cottage", "Guests in life jackets and swim rings floating in the sea next to the cottage", "Friends or family unwinding on the deck", "4/5", false, "40% 60%"),
 
+  // The two cottages (home page and Floating Cottage page)
+  "cottages.one": img("/assets/hero/cottage-aerial-guests", "Cottage 1, the original Floatopia cottage, with its green slide and a big group waving from both decks", "Cottage 1 (the original, green slide) from the water", "4/3", false, "50% 45%"),
+  "cottages.two": img("/assets/cottage/cottage-paddle-boards", "Cottage 2, the newest Floatopia cottage in natural wood with a green-walled back room, kids on paddle boards in front", "Cottage 2 (the newest, natural wood) from the water", "4/3", false, "62% 45%"),
+
   // Floating Cottage page
   "cottage.hero": img("/assets/cottage/cottage-paddle-boards", "The floating cottage on calm water off Samal Island, with its slide, covered deck and comfort room cabin", "Hero shot of the cottage", "21/9", false, "62% 45%"),
   "cottage.detail1": img("/assets/gallery/group-under-roof", "A large group posing on the open deck under the cottage roof, with the sea on both sides", "Interior or deck detail", "4/3", false, "50% 60%"),

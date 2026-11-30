@@ -5,11 +5,11 @@ import { cottage } from "./pricing";
 export const seo = {
   home: {
     title: "Floatopia Waves | Floating Cottage & Ocean Adventures on Samal Island",
-    description: "Spend the day on a floating cottage off Samal Island, Davao del Norte. Jetski, paddle boarding and snorkeling right from the water. Check dates and book online.",
+    description: "Spend the day on one of our two floating cottages off Samal Island, Davao del Norte. Jetski, paddle boarding and snorkeling right from the water. Check dates and book online.",
   },
   cottage: {
     title: "Day-Use Floating Cottage on Samal Island | Floatopia Waves",
-    description: `Book the Floatopia Waves floating cottage on Samal Island: ₱${cottage.rate.toLocaleString()} for the day, ${cottage.startTime} to ${cottage.endTime}, for up to ${cottage.includedGuests} guests. Free boat ride from Bakhawan Resort.`,
+    description: `Book one of the two Floatopia Waves floating cottages on Samal Island: ₱${cottage.rate.toLocaleString()} for the day, ${cottage.startTime} to ${cottage.endTime}, for up to ${cottage.includedGuests} guests. Free boat ride from Bakhawan Resort.`,
   },
   activities: {
     title: "Samal Island Activities: Jetski, Paddle Board & Snorkel Rentals | Floatopia Waves",

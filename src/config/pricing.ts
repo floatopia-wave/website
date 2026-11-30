@@ -9,6 +9,8 @@ export type Peso = number;
 
 export const cottage = {
   name: "Day-Use Floating Cottage",
+  /** How many floating cottages there are. Each booking reserves one; the calendar counts per cottage. */
+  count: 2,
   /** Rate per cottage per day, covering up to includedGuests. */
   rate: 4500 as Peso,
   includedGuests: 25,

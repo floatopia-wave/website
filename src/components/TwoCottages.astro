@@ -1,0 +1,53 @@
+---
+/** "Two floating cottages" section: one card per cottage, used on the home and Floating Cottage pages. */
+import Media from "@/components/Media.astro";
+import SectionHeading from "@/components/SectionHeading.astro";
+import { media } from "@/config/media";
+import { cottageUnits } from "@/config/content";
+import { cottage, peso } from "@/config/pricing";
+import { ArrowRight, Check } from "lucide-react";
+
+interface Props {
+  eyebrow?: string;
+  title?: string;
+  intro?: string;
+  /** Show the "See the cottages" link (home page). */
+  link?: boolean;
+  class?: string;
+}
+const {
+  eyebrow = `${cottage.count} floating cottages`,
+  title = "Two cottages, <em>one sea.</em>",
+  intro = `Floatopia Waves has ${cottage.count} floating cottages off Samal Island. Each booking gets a whole cottage for your group, at the same ${peso(cottage.rate)} rate for up to ${cottage.includedGuests} guests. Coming with a really big crowd? Book both.`,
+  link = false,
+  class: cls = "",
+} = Astro.props;
+---
+<section id="cottages" class:list={["scroll-mt-20 py-24 sm:py-28", cls]} aria-label="Our two floating cottages">
+  <div class="container-x">
+    <div class="flex flex-wrap items-end justify-between gap-6">
+      <SectionHeading eyebrow={eyebrow} title={title} intro={intro} />
+      {link && <a href="/floating-cottage#cottages" class="link-arrow reveal">See the cottages <ArrowRight size={16} /></a>}
+    </div>
+    <ul class="mt-14 grid gap-6 md:grid-cols-2 md:gap-8">
+      {cottageUnits.map((u, i) => (
+        <li class="reveal" style={`transition-delay:${i * 100}ms`} id={u.id}>
+          <article class="flex h-full flex-col overflow-hidden rounded-card bg-white shadow-card ring-1 ring-sand-200">
+            <div class="relative">
+              <Media item={media[u.mediaKey]} aspect="4/3" sizes="(min-width:768px) 50vw, 100vw" tone={i % 2 ? "sea" : "deep"} />
+              <span class="absolute top-4 left-4 grid size-14 place-items-center rounded-full border-2 border-deep-900 bg-sun-300 font-display text-2xl font-bold text-deep-900 shadow-card" aria-hidden="true">{i + 1}</span>
+            </div>
+            <div class="flex flex-1 flex-col p-6 sm:p-8">
+              <p class="text-xs font-extrabold uppercase tracking-[0.2em] text-sea-600">{u.nickname}</p>
+              <h3 class="mt-1.5 text-title font-semibold text-deep-900">{u.name}</h3>
+              <p class="mt-3 leading-relaxed text-muted">{u.text}</p>
+              <ul class="mt-5 flex flex-wrap gap-2">
+                {u.highlights.map((h) => <li class="chip"><Check size={14} className="text-sea-600" />{h}</li>)}
+              </ul>
+            </div>
+          </article>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
