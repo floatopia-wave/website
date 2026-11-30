@@ -22,7 +22,7 @@ export const cottageInclusions: Inclusion[] = [
   { id: "power", title: "Free electricity", text: "Charge all your devices all day." },
 ];
 
-export type CottageUnit = { id: string; name: string; nickname: string; text: string; highlights: string[]; mediaKey: "cottages.one" | "cottages.two" };
+export type CottageUnit = { id: string; name: string; nickname: string; text: string; highlights: string[]; mediaKey: "cottages.one" | "cottages.two"; moreKey: "cottages.one.more" | "cottages.two.more" };
 
 /**
  * The two floating cottages. Both have the same rate, hours and inclusions; a booking reserves
@@ -36,14 +36,16 @@ export const cottageUnits: CottageUnit[] = [
     text: "Where Floatopia began. Green railings, a big green slide straight into the sea and an upper deck for the best view of the bay.",
     highlights: ["Two decks", "Green water slide", "Where it all started"],
     mediaKey: "cottages.one",
+    moreKey: "cottages.one.more",
   },
   {
     id: "cottage-2",
     name: "Cottage 2",
     nickname: "The newest",
-    text: "Our newest build, all fresh natural wood, with a shaded room at the back, its own slide and stairs up to the top deck.",
-    highlights: ["Shaded back room", "Its own slide", "Fresh natural wood"],
+    text: "Our newest build, all fresh natural wood, with a covered room at the back, benches and a long table, its own slide and stairs up to the lookout deck.",
+    highlights: ["Covered back room", "Its own slide", "Fresh natural wood"],
     mediaKey: "cottages.two",
+    moreKey: "cottages.two.more",
   },
 ];
 

@@ -13,6 +13,8 @@ interface Props {
   intro?: string;
   /** Show the "See the cottages" link (home page). */
   link?: boolean;
+  /** Show a second photo of each cottage (Floating Cottage page). */
+  more?: boolean;
   class?: string;
 }
 const {
@@ -20,6 +22,7 @@ const {
   title = "Two cottages, <em>one sea.</em>",
   intro = `Floatopia Waves has ${cottage.count} floating cottages off Samal Island. Each booking gets a whole cottage for your group, at the same ${peso(cottage.rate)} rate for up to ${cottage.includedGuests} guests. Coming with a really big crowd? Book both.`,
   link = false,
+  more = false,
   class: cls = "",
 } = Astro.props;
 ---
@@ -44,6 +47,7 @@ const {
               <ul class="mt-5 flex flex-wrap gap-2">
                 {u.highlights.map((h) => <li class="chip"><Check size={14} className="text-sea-600" />{h}</li>)}
               </ul>
+              {more && <Media item={media[u.moreKey]} aspect="16/9" class="mt-6 rounded-2xl" sizes="(min-width:768px) 45vw, 100vw" tone={i % 2 ? "deep" : "sea"} />}
             </div>
           </article>
         </li>
