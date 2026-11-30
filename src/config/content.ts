@@ -22,12 +22,31 @@ export const cottageInclusions: Inclusion[] = [
 ];
 
 export const cottageContent = {
-  /** What guests should bring. OWNER TO SUPPLY. */
-  whatToBring: [] as string[],
+  /** What guests should bring. Written for the owner, edit freely. */
+  whatToBring: [
+    "Swimwear and a change of dry clothes",
+    "Towels, one for each guest",
+    "Reef-safe sunscreen, hats and sunglasses",
+    "Food and drinks for your group (the grill is free to use)",
+    "Plates, utensils and a cooler with ice",
+    "A dry bag or waterproof pouch for phones and valuables",
+    "Any medicine your group needs",
+    "A trash bag, so you can take your rubbish home",
+  ] as string[],
   /** How guests get to the cottage. From the owner. */
   gettingThere: "Meet us at Bakhawan Resort. Our free boat (unli balikan) takes your group to the floating cottage and back as often as you need." as string | null,
-  /** House rules. OWNER TO SUPPLY. */
-  houseRules: [] as string[],
+  /** House rules, from the owner's Safety Reminders poster. */
+  houseRules: [
+    "Always wear your life jacket in the water",
+    "Always supervise your children",
+    "Do not swim alone",
+    "Do not swim far from the cottage",
+    "No swimming underneath the floating cottage",
+    "Secure loose items so nothing blows or falls into the sea",
+    "Practice \"leave no trace\"",
+    "Stay hydrated and sun protected",
+    "Keep emergency contacts readily available",
+  ] as string[],
 };
 
 export type Faq = { q: string; a: string };
