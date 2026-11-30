@@ -4,6 +4,7 @@
  * marked placeholder while PUBLIC_MARK_TEMP_MEDIA is not "false".
  */
 import { cottage, deposit, peso } from "./pricing";
+import { business } from "./business";
 
 export type Inclusion = { id: string; title: string; text: string };
 
@@ -45,7 +46,7 @@ export const cottageContent = {
     "Secure loose items so nothing blows or falls into the sea",
     "Practice \"leave no trace\"",
     "Stay hydrated and sun protected",
-    "Keep emergency contacts readily available",
+    `Keep emergency contacts readily available: ${business.contact.phone ?? "0953 377 3225"}`,
   ] as string[],
 };
 
@@ -63,8 +64,17 @@ export const cottageFaq: Faq[] = [
 ];
 
 export const aboutContent = {
-  /** The real founding story. OWNER TO SUPPLY. Not invented. */
-  story: null as string | null,
+  /** The founding story, in the owner's own words. HTML, one <p> per paragraph. */
+  story: [
+    `<p>Every great adventure begins with a simple idea — and Floatopia started with a dream of creating something different.</p>`,
+    `<p>Surrounded by the beautiful waters of Samal Island, we saw an opportunity to turn an ordinary day by the sea into something extraordinary. We imagined a place where people could escape their busy routines, reconnect with nature, spend quality time with loved ones, and create memories that last a lifetime.</p>`,
+    `<p>That simple vision became <strong class="text-deep-900">Floatopia Waves</strong> — a floating cottage built around one idea: bringing people closer to the beauty of the ocean.</p>`,
+    `<p>What started as a dream gradually became a destination for family gatherings, celebrations, adventures, and unforgettable moments on the water.</p>`,
+    `<p>But Floatopia is more than just a floating cottage. It's about the laughter shared with friends, the sunsets enjoyed with family, the excitement of water adventures, and the little moments that become the best memories.</p>`,
+    `<p>Today, we're proud to share that experience with everyone who visits us.</p>`,
+    `<p>And this is only the beginning.</p>`,
+    `<p><strong class="text-deep-900">Floatopia Waves — Where every wave brings a new memory.</strong> 🌊</p>`,
+  ].join("") as string | null,
   /** People behind Floatopia. OWNER TO SUPPLY. */
   team: null as string | null,
 };
