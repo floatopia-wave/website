@@ -71,7 +71,7 @@ export const media = {
   "cottage.hero": img("/assets/cottage/cottage-paddle-boards", "The floating cottage on calm water off Samal Island, with its slide, covered deck and comfort room cabin", "Hero shot of the cottage", "21/9", false, "62% 45%"),
   "cottage.detail1": img("/assets/gallery/group-under-roof", "A large group posing on the open deck under the cottage roof, with the sea on both sides", "Interior or deck detail", "4/3", false, "50% 60%"),
   "cottage.detail2": img("/assets/cottage/life-jackets-deck", "Orange life jackets laid out on the wooden deck, ready for guests", "Safety gear on deck", "4/3", false, "50% 70%"),
-  "cottage.detail3": img(null, "Evening on the floating cottage", "The cottage in the evening", "4/3"),
+  "cottage.detail3": img("/assets/cottage/cottage-aerial-group", "The floating cottage seen from a drone, guests in life vests lined up on both decks and along the slide", "The cottage from the water", "4/3", false, "50% 50%"),
 
   // Rentals
   "rental.jetski": img("/assets/jetski/jetski-riders", "Two riders in life vests speeding across turquoise water on a jetski", "Jetski close-up", "4/3", false, "50% 65%"),
