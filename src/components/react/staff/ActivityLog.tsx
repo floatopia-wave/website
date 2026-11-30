@@ -6,7 +6,7 @@ import { Alert, Card, inputCls, Loading } from "./ui";
 const LABELS: Record<string, string> = {
   submitBooking: "Booking", review: "Telegram review", staffUpdate: "Staff change", staffLogin: "Sign-in", staffChangePassword: "Password change",
   staffPasswordSet: "Temporary password", staffRemoved: "Staff removed", staffBlockDate: "Date blocked", staffUnblockDate: "Date unblocked",
-  getAvailability: "Availability", telegram: "Telegram",
+  getAvailability: "Availability", telegram: "Telegram", staffSaveCoupon: "Coupon saved", staffAddBooking: "Booking added",
 };
 
 export default function ActivityLog() {

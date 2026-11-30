@@ -1,9 +1,9 @@
 import type { APIRoute } from "astro";
-import { getAvailability, getConfig, submitBooking, isTestMode } from "@/lib/apps-script.server";
+import { checkCoupon, getAvailability, getConfig, submitBooking, isTestMode } from "@/lib/apps-script.server";
 import { json, rateLimited, clientIp, sameOrigin } from "@/lib/http.server";
 import {
   cleanSelection, hasErrors, manilaToday, normalizeMobile, quote, validateDetails, validatePayment,
-  type RentalSelection,
+  type AppliedCoupon, type RentalSelection,
 } from "@/lib/booking-rules";
 import { proofUpload } from "@/config/payment";
 
@@ -17,6 +17,8 @@ type Body = {
   rentals: RentalSelection;
   payment: { method: string; amount: number; reference: string; paymentDate: string };
   file: { name: string; type: string; size: number; base64: string };
+  /** Coupon code the customer applied, checked again here and by the backend. */
+  couponCode?: string;
   /** Total the customer saw. Must match the server's own calculation. */
   expectedTotal: number;
   website?: string; // honeypot
@@ -57,7 +59,17 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   if (hasErrors(dErr)) return json({ ok: false, error: Object.values(dErr)[0], fields: dErr }, 422);
 
   const rentals = cleanSelection(b.rentals ?? {}, cfg);
-  const q = quote(details.guests, rentals, cfg);
+  let coupon: AppliedCoupon | null = null;
+  if (typeof b.couponCode === "string" && b.couponCode.trim()) {
+    const c = await checkCoupon(b.couponCode.slice(0, 40), details.date);
+    if (!c.ok) {
+      return c.unavailable
+        ? json({ ok: false, error: c.error, code: "retry" }, 503)
+        : json({ ok: false, error: c.error + " Your booking was not sent. Please review your total.", code: "coupon_invalid" }, 409);
+    }
+    coupon = c.coupon;
+  }
+  const q = quote(details.guests, rentals, cfg, coupon);
   if (Number(b.expectedTotal) !== q.total)
     return json({ ok: false, error: "Prices were updated while you were booking. Please review your summary.", code: "price_changed", quote: q }, 409);
 
@@ -90,6 +102,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   if (r.ok) return json({ ok: true, reference: r.reference, duplicate: !!r.duplicate, quote: q, testMode: isTestMode() });
   if (r.error === "date_full") return json({ ok: false, error: "Sorry, this date was just fully booked. Please choose another date.", code: "date_full" }, 409);
   if (r.error === "price_changed") return json({ ok: false, error: "Prices were updated while you were booking. Please refresh the page and review your summary.", code: "price_changed_backend" }, 409);
+  if (r.error.startsWith("coupon_invalid:")) return json({ ok: false, error: r.error.slice(15) + " Your booking was not sent. Please review your total.", code: "coupon_invalid" }, 409);
   if (r.error === "timeout") return json({ ok: false, code: "uncertain", error: "We're still waiting for confirmation. Don't pay again. We'll check if your booking was saved." }, 504);
   return json({ ok: false, error: r.error, code: r.retryable ? "retry" : "rejected" }, r.retryable ? 502 : 422);
 };

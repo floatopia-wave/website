@@ -35,6 +35,27 @@ export const fallbackConfig = (cottages = 2): BookingConfig => ({
 
 export type RentalSelection = Record<string, number>;
 
+// ---------- Coupons ----------
+export type CouponType = "percent" | "fixed";
+/** A code the backend accepted for a booking date. */
+export type AppliedCoupon = { code: string; type: CouponType; value: number };
+export type DateRange = { from: string; to: string };
+
+export const normalizeCouponCode = (s: string) => s.trim().toUpperCase().replace(/\s+/g, "");
+export const isCouponCode = (s: string) => /^[A-Z0-9-]{3,20}$/.test(s);
+
+/** Whole pesos, never more than the subtotal. Same formula as couponDiscount_ in the Apps Script. */
+export function couponDiscount(subtotal: number, c: Pick<AppliedCoupon, "type" | "value"> | null | undefined): number {
+  if (!c || !(c.value > 0)) return 0;
+  const d = c.type === "fixed" ? Math.round(c.value) : Math.round((subtotal * c.value) / 100);
+  return Math.max(0, Math.min(subtotal, d));
+}
+
+export const couponLabel = (c: Pick<AppliedCoupon, "type" | "value">) =>
+  c.type === "percent" ? `${c.value}% off` : `₱${Math.round(c.value).toLocaleString("en-PH")} off`;
+
+export const inRanges = (ymd: string, ranges: DateRange[]) => ranges.some((r) => ymd >= r.from && ymd <= r.to);
+
 export type QuoteLine = { id: string; label: string; qty: number; unitPrice: number; unit: string; amount: number };
 export type Quote = {
   cottageRate: number;
@@ -45,6 +66,10 @@ export type Quote = {
   extraGuestsTotal: number;
   rentalLines: QuoteLine[];
   rentalsTotal: number;
+  /** Cottage + extra guests + rentals, before any coupon. */
+  subtotal: number;
+  couponCode: string;
+  discount: number;
   total: number;
   deposit: number;
   balance: number;
@@ -62,7 +87,7 @@ export function cleanSelection(sel: RentalSelection, cfg: BookingConfig): Rental
   return out;
 }
 
-export function quote(guests: number, sel: RentalSelection, cfg: BookingConfig): Quote {
+export function quote(guests: number, sel: RentalSelection, cfg: BookingConfig, coupon?: AppliedCoupon | null): Quote {
   const g = whole(guests);
   const clean = cleanSelection(sel, cfg);
   const extraGuests = Math.max(0, g - cfg.includedGuests);
@@ -74,10 +99,13 @@ export function quote(guests: number, sel: RentalSelection, cfg: BookingConfig):
       return { id: r.id, label: r.name, qty, unitPrice: r.price, unit: r.unit, amount: qty * r.price };
     });
   const rentalsTotal = rentalLines.reduce((s, l) => s + l.amount, 0);
-  const total = cfg.rate + extraGuestsTotal + rentalsTotal;
+  const subtotal = cfg.rate + extraGuestsTotal + rentalsTotal;
+  const discount = couponDiscount(subtotal, coupon);
+  const total = subtotal - discount;
   const dep = Math.min(cfg.deposit, total);
   return {
-    cottageRate: cfg.rate, guests: g, includedGuests: cfg.includedGuests, extraGuests, extraGuestFee: cfg.extraGuestFee, extraGuestsTotal, rentalLines, rentalsTotal, total, deposit: dep, balance: total - dep,
+    cottageRate: cfg.rate, guests: g, includedGuests: cfg.includedGuests, extraGuests, extraGuestFee: cfg.extraGuestFee, extraGuestsTotal, rentalLines, rentalsTotal,
+    subtotal, couponCode: discount > 0 && coupon ? coupon.code : "", discount, total, deposit: dep, balance: total - dep,
   };
 }
 

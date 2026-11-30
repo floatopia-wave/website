@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 type FormEvent = { preventDefault(): void };
-import { CalendarDays, ClipboardList, History, KeyRound, LayoutDashboard, LogOut, Plus, RefreshCw, Ship } from "lucide-react";
+import { CalendarDays, ClipboardList, History, KeyRound, LayoutDashboard, LogOut, Plus, RefreshCw, Ship, TicketPercent } from "lucide-react";
 import type { BookingsResponse, ManualBookingResult, StaffBooking, StaffUser } from "@/lib/staff-types";
 import { api, ApiError, setSignedOutHandler } from "./lib";
 import { Alert, Button, Field, inputCls, Loading, Spinner } from "./ui";
@@ -11,16 +11,18 @@ import BookingDrawer from "./BookingDrawer";
 import CalendarView from "./CalendarView";
 import Manifest from "./Manifest";
 import ActivityLog from "./ActivityLog";
+import Coupons from "./Coupons";
 import AddBooking from "./AddBooking";
 import InstallApp from "./InstallApp";
 import { fmtDate } from "./lib";
 
-type Tab = "overview" | "bookings" | "calendar" | "manifest" | "activity";
+type Tab = "overview" | "bookings" | "calendar" | "manifest" | "coupons" | "activity";
 const TABS: { id: Tab; label: string; icon: typeof LayoutDashboard; owner?: boolean }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "bookings", label: "Bookings", icon: ClipboardList },
   { id: "calendar", label: "Calendar", icon: CalendarDays },
   { id: "manifest", label: "Dock manifest", icon: Ship },
+  { id: "coupons", label: "Coupons", icon: TicketPercent, owner: true },
   { id: "activity", label: "Activity", icon: History, owner: true },
 ];
 
@@ -209,6 +211,7 @@ function Shell({ user, setUser, demo }: { user: StaffUser; setUser: (u: StaffUse
         {data?.legacyError && <div className="no-print mb-4"><Alert kind="info">{data.legacyError} Only website bookings are shown right now.</Alert></div>}
         {tab === "calendar" ? <CalendarView user={user} bookings={data?.bookings ?? []} onOpen={setOpenRef} />
           : tab === "activity" ? <ActivityLog />
+          : tab === "coupons" ? <Coupons />
           : !data ? (loading ? <Loading label="Loading bookings…" /> : null)
           : tab === "overview" ? <Overview data={data} onOpen={setOpenRef} onShow={showBookings} onAdd={startAdd} />
           : tab === "bookings" ? <Bookings data={data} onOpen={setOpenRef} initialFilter={bookingFilter} onFilterUsed={() => setBookingFilter(null)} onAdd={startAdd} />

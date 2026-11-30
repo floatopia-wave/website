@@ -146,6 +146,7 @@ function WebsiteBooking({ booking: b, data, onClose, onChanged, onReload }: Prop
             {b.extraGuests ? <Line k={`Extra guests × ${b.extraGuests}`} v={peso(b.extraGuestsTotal)} /> : null}
             {b.items.length ? b.items.map((it) => <Line key={it.id + it.name} k={`${it.name} × ${it.qty}`} v={peso(it.amount)} />)
               : b.rentals ? <Line k={b.rentals} v={peso(b.rentalsTotal)} /> : <Line k="Rentals" v="None" />}
+            {b.discount ? <Line k={`Coupon ${b.couponCode || ""}`} v={`−${peso(b.discount)}`} /> : null}
             <div className="my-2 border-t border-sand-200" />
             <Line k="Total" v={peso(b.total)} strong />
             <Line k="Deposit due" v={peso(b.depositDue)} />

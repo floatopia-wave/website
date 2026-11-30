@@ -11,7 +11,7 @@ const tabs={
  'Config':mkSheet([['Key','Value'],['cottages',2],['rate',4500],['maxGuests',45],['deposit',2000],['startTime','8:00 AM'],['endTime','4:00 PM'],['timezone','Asia/Manila'],['maxAdvanceDays',365],['bookingsOpen','TRUE'],['legacyCheckEnabled','TRUE'],['legacyCalendarSheetId','OLD'],['telegramEnabled','FALSE']]),
  'Rentals':mkSheet([['ID'],['jetski','Jetski',7000,'hour',4,'TRUE'],['snorkel','Snorkel',150,'day',20,'TRUE'],['drone','Drone',500,'session',4,'FALSE']]),
  'Payment Accounts':mkSheet([['M'],['GCash','GCash','J','09533773225','TRUE'],['PNB','PNB','T','401810021247','TRUE']]),
- 'Bookings':mkSheet([['Reference']]),'Booking Items':mkSheet([['R']]),'Blocked Dates':mkSheet([['D'],[D3,'','typhoon']]),'Activity Log':mkSheet([['T']]),'Staff':mkSheet([['Email']]),
+ 'Bookings':mkSheet([['Reference']]),'Booking Items':mkSheet([['R']]),'Blocked Dates':mkSheet([['D'],[D3,'','typhoon']]),'Activity Log':mkSheet([['T']]),'Staff':mkSheet([['Email']]),'Coupons':mkSheet([['Code']]),
 };
 const legacy={'Bookings':mkSheet([['h'],['h2'],[new Date(D1+'T00:00:00+08:00'),...Array(13).fill(''),'Confirmed'],[D1,...Array(13).fill(''),'cancelled'],[D2,...Array(13).fill(''),'']])};
 legacy.Bookings.notes={3:'Birthday group\r\nBringing own cake'};
@@ -140,6 +140,40 @@ ok(sp({action:'staffBlockDate',...OS,date:add(40),reason:'private'}).success&&sp
 ok(sp({action:'staffBlockDate',...OS,date:add(40)}).code==='invalid','double block refused');
 ok(sp({action:'staffUnblockDate',...OS,date:add(40)}).success&&!sp({action:'getAvailability'}).taken[add(40)],'owner unblocks a date');
 ok(sp({action:'staffActivityLog',...OS}).entries.length>5,'owner reads activity log');
+// ---- coupons
+{
+  const C1=add(100), C2=add(102), C3=add(107), C4=add(109);
+  const save=(sess,c)=>sp({action:'staffSaveCoupon',...sess,coupon:c});
+  const dec={isNew:true,code:' dec10 ',type:'percent',value:10,ranges:[{from:C3,to:C4},{from:C1,to:C2}],active:true,note:'December promo'};
+  ok(sp({action:'staffListCoupons',...S}).code==='forbidden'&&save(S,dec).code==='forbidden','staff (not owner) cannot see or make coupons');
+  ok(save(OS,{...dec,value:0}).code==='invalid'&&save(OS,{...dec,value:101}).code==='invalid','percent must be 1 to 100');
+  ok(save(OS,{...dec,ranges:[]}).code==='invalid'&&save(OS,{...dec,ranges:[{from:C2,to:C1}]}).code==='invalid','needs ranges that end after they start');
+  ok(save(OS,{...dec,code:'x'}).code==='invalid','code too short refused');
+  let cs=save(OS,dec); ok(cs.success&&cs.coupon.code==='DEC10'&&cs.coupon.ranges.length===2&&cs.coupon.ranges[0].from===C1,'owner creates DEC10 with two date ranges, sorted');
+  const crow=tabs.Coupons.rows[1]; ok(crow[0]==="'DEC10"&&crow[3]==="'"+C1+' to '+C2+', '+C3+' to '+C4&&crow[7]==='Jose','coupon row is readable text in the sheet');
+  ok(save(OS,dec).code==='invalid','same code twice refused');
+  ok(save(OS,{...dec,isNew:false,code:'NOPE'}).code==='not_found','editing a missing code refused');
+  const chk=(code,date)=>post({action:'checkCoupon',secret:'s3cret',code,date});
+  ok(chk('dec10',add(101)).valid&&chk('dec10',add(101)).coupon.value===10&&chk('DEC10',C4).valid,'valid inside either range (case-insensitive, ends inclusive)');
+  const out=chk('DEC10',add(104)); ok(out.success&&!out.valid&&/only works for bookings on/.test(out.error),'outside the ranges refused with the dates: '+out.error);
+  ok(!chk('SUMMER',add(101)).valid&&!chk('<x>',add(101)).valid,'unknown code refused');
+  ok(post({action:'checkCoupon',secret:'bad',code:'DEC10',date:C1}).error==='Unauthorized.','checkCoupon needs the site secret');
+  const cb={...base,submissionId:'coupon-0001',date:add(101),couponCode:'dec10'};
+  ok(post({action:'submitBooking',secret:'s3cret',booking:cb}).code==='price_changed','full price with a coupon refused');
+  let cr=post({action:'submitBooking',secret:'s3cret',booking:{...cb,expectedTotal:10350}}); const brow=tabs.Bookings.rows.find(x=>x[0]===cr.reference);
+  ok(cr.success&&brow[14]===10350&&brow[30]==="'DEC10"&&brow[31]===1150&&brow[17]===8350,'10% off 11,500 = 10,350, code and discount saved, balance after discount');
+  ok(tabs.Bookings.rows[0][30]==='Coupon Code'&&tabs.Bookings.rows[0][31]==='Discount','Bookings headers added for the new columns');
+  ok(post({action:'submitBooking',secret:'s3cret',booking:{...cb,submissionId:'coupon-0002',date:add(104),expectedTotal:10350}}).code==='coupon_invalid','coupon on a date outside its ranges refused at submit');
+  const lb2=sp({action:'staffListBookings',...OS}).bookings.find(b=>b.reference===cr.reference); ok(lb2.couponCode==='DEC10'&&lb2.discount===1150,'staff page sees the coupon on the booking');
+  ok(sp({action:'staffListCoupons',...OS}).coupons.find(c=>c.code==='DEC10').uses===1,'coupon list counts uses');
+  cs=save(OS,{...dec,isNew:false,active:false}); ok(cs.success&&!cs.coupon.active&&!chk('DEC10',C1).valid&&tabs.Coupons.rows.length===2,'disabling edits the same row and stops the code');
+  ok(save(OS,{isNew:true,code:'FIVEHUNDRED',type:'fixed',value:500,ranges:[{from:C1,to:C1}]}).success&&chk('FIVEHUNDRED',C1).valid&&!chk('FIVEHUNDRED',add(101)).valid,'single-day peso-off coupon');
+  cr=post({action:'submitBooking',secret:'s3cret',booking:{...base,submissionId:'coupon-0003',date:C1,couponCode:'FIVEHUNDRED',expectedTotal:11000}}); ok(cr.success&&tabs.Bookings.rows.find(x=>x[0]===cr.reference)[31]===500,'₱500 off saved');
+  ok(ctx.couponDiscount_({type:'fixed',value:9000},5000)===5000&&ctx.couponDiscount_({type:'percent',value:15},4550)===683,'discount never exceeds the subtotal, percent rounds to whole pesos');
+  const html=ctx.receiptHtml_({...lb2,reviewedBy:'Jose'},[],ctx.readConfig_()); ok(html.includes('Coupon DEC10')&&html.includes('PHP 1,150'),'receipt shows the coupon line');
+  tabs.Coupons.rows.push(["'SHEETMADE",'Fixed',300,new Date(C1+'T00:00:00+08:00'),'TRUE']); ok(chk('sheetmade',C1).valid,'a coupon typed straight into the sheet (date cell) works too');
+  ok(tabs['Activity Log'].rows.some(r=>r[1]==='staffSaveCoupon'&&/DEC10 · 10% off .* · disabled · by Jose/.test(r[5])),'coupon changes logged with who');
+}
 // ---- manual bookings (phone / Messenger / walk-in)
 {
   const MD=add(90), mb=(o)=>({submissionId:'manual-'+Math.random().toString(36).slice(2,10),date:MD,name:'Phone Guest',mobile:'0917 123 4567',guests:30,source:'Phone',amountPaid:2000,paymentMethod:'GCash',paymentReference:'555',notes:'Called at 9am',...o});

@@ -88,3 +88,37 @@ describe("validation", () => {
     expect(validatePayment(ok, { type: "image/jpeg", size: 400_000 }, q, today)).toEqual({});
   });
 });
+
+describe("coupons", () => {
+  it("takes percent off the whole booking, rounded to whole pesos", async () => {
+    const { couponDiscount } = await import("@/lib/booking-rules");
+    const q = quote(30, { jetski: 1 }, cfg, { code: "DEC10", type: "percent", value: 10 });
+    expect(q.subtotal).toBe(4500 + 500 + 7000);
+    expect(q.discount).toBe(1200);
+    expect(q.total).toBe(10800);
+    expect(q.couponCode).toBe("DEC10");
+    expect(q.deposit).toBe(2000);
+    expect(couponDiscount(4550, { type: "percent", value: 15 })).toBe(683);
+  });
+  it("peso off never goes below zero, and the deposit follows the total", () => {
+    const q = quote(10, {}, cfg, { code: "FREE", type: "fixed", value: 9000 });
+    expect(q.discount).toBe(4500);
+    expect(q.total).toBe(0);
+    expect(q.deposit).toBe(0);
+  });
+  it("no coupon means no discount", () => {
+    const q = quote(10, {}, cfg);
+    expect(q.discount).toBe(0);
+    expect(q.couponCode).toBe("");
+    expect(q.total).toBe(q.subtotal);
+  });
+  it("normalizes codes and checks date ranges inclusively", async () => {
+    const { normalizeCouponCode, isCouponCode, inRanges } = await import("@/lib/booking-rules");
+    expect(normalizeCouponCode(" dec 10 ")).toBe("DEC10");
+    expect(isCouponCode("DEC10")).toBe(true);
+    expect(isCouponCode("<x>")).toBe(false);
+    const ranges = [{ from: "2026-12-01", to: "2026-12-03" }, { from: "2026-12-08", to: "2026-12-10" }];
+    expect(["2026-12-01", "2026-12-03", "2026-12-08", "2026-12-10"].every((d) => inRanges(d, ranges))).toBe(true);
+    expect(["2026-11-30", "2026-12-04", "2026-12-07", "2026-12-11"].some((d) => inRanges(d, ranges))).toBe(false);
+  });
+});

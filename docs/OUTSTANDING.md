@@ -33,5 +33,6 @@
 ## Later
 
 - [ ] Contact form currently hands the message to Messenger. A real inbox could be a `submitInquiry` action in the new backend.
-- [ ] Coupons (were in Lovable/Supabase), reviews, SMS/email confirmations. See `ANALYTICS.md`.
+- [x] Coupons: owner makes them on the staff page (Coupons tab), each with one or more booking-date ranges.
+- [ ] Reviews, SMS/email confirmations. See `ANALYTICS.md`.
 - [ ] Retire or redirect the old Lovable `/book` page once the new site is live.

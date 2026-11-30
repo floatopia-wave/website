@@ -50,7 +50,13 @@
  * Active to FALSE or resetting the password signs that person out immediately.
  *   staffLogin, staffChangePassword, staffListBookings, staffUpdateBooking, staffCalendar,
  *   staffGetProof, staffBlockDate (owner), staffUnblockDate (owner), staffActivityLog (owner),
- *   staffAddBooking (a phone / Messenger / walk-in booking typed in by staff, see staffAddBooking_).
+ *   staffAddBooking (a phone / Messenger / walk-in booking typed in by staff, see staffAddBooking_),
+ *   staffListCoupons (owner), staffSaveCoupon (owner).
+ *
+ * Coupons: the owner creates them on the staff page (Coupons tab of this sheet, created automatically).
+ * Each code is percent off or peso off the whole booking and works only for booking dates inside its
+ * date ranges. checkCoupon lets the website show the discount; submitBooking checks the code again and
+ * saves it with the discount in the Bookings "Coupon Code" and "Discount" columns.
  */
 
 const WB = {
@@ -63,15 +69,21 @@ const WB = {
     BLOCKED: 'Blocked Dates',
     LOG: 'Activity Log',
     STAFF: 'Staff',
+    COUPONS: 'Coupons',
   },
   BOOKING_HEADERS: [
     'Reference', 'Submission ID', 'Created At', 'Booking Date', 'Status', 'Payment Status',
     'Name', 'Mobile', 'Email', 'Facebook', 'Guests',
     'Cottage Rate', 'Rentals', 'Rentals Total', 'Total', 'Deposit Due', 'Amount Sent', 'Balance',
     'Payment Method', 'Payment Reference', 'Payment Date', 'Proof File', 'Source', 'UTM', 'Staff Notes',
-    'Reviewed By', 'Reviewed At', 'Extra Guests', 'Extra Guests Total', 'Receipt',
+    'Reviewed By', 'Reviewed At', 'Extra Guests', 'Extra Guests Total', 'Receipt', 'Coupon Code', 'Discount',
   ],
-  COL: { STATUS: 5, PAYMENT_STATUS: 6, STAFF_NOTES: 25, REVIEWED_BY: 26, REVIEWED_AT: 27, RECEIPT: 30 },
+  COL: { STATUS: 5, PAYMENT_STATUS: 6, STAFF_NOTES: 25, REVIEWED_BY: 26, REVIEWED_AT: 27, RECEIPT: 30, COUPON: 31, DISCOUNT: 32 },
+  // Coupons tab, one row per code: owner edits them on the staff page (or here in the sheet).
+  // Valid Dates: booking dates the code works for, e.g. "2026-12-01 to 2026-12-03, 2026-12-08 to 2026-12-10".
+  COUPON_HEADERS: ['Code', 'Type', 'Value', 'Valid Dates', 'Active', 'Note', 'Updated At', 'Updated By'],
+  COUPON_TYPES: ['percent', 'fixed'],
+  COUPON_MAX_RANGES: 30,
   RECEIPT_FOLDER_NAME: 'Floatopia Website Receipts',
   ITEM_HEADERS: ['Reference', 'Booking Date', 'Rental ID', 'Rental Name', 'Qty', 'Unit Price', 'Amount'],
   BLOCKED_HEADERS: ['Date', 'Cottages Blocked', 'Reason'],
@@ -123,6 +135,7 @@ function doPost(e) {
       case 'getAvailability': return json_(getAvailability_());
       case 'submitBooking': return json_(submitBooking_(body.booking || {}, body.dryRun === true));
       case 'getSubmissionStatus': return json_(getSubmissionStatus_(String(body.submissionId || '')));
+      case 'checkCoupon': return json_(checkCoupon_(body));
       case 'staffLogin': return json_(staffLogin_(body));
       case 'staffChangePassword':
       case 'staffListBookings':
@@ -134,6 +147,8 @@ function doPost(e) {
       case 'staffUnblockDate':
       case 'staffActivityLog':
       case 'staffAddBooking':
+      case 'staffListCoupons':
+      case 'staffSaveCoupon':
         return json_(staffAction_(body));
       default: return json_({ success: false, error: 'Unknown action.' });
     }
@@ -319,7 +334,17 @@ function submitBooking_(b, dryRun) {
   const rentalsTotal = lines.reduce(function (s, l) { return s + l.amount; }, 0);
   const extraGuests = Math.max(0, guests - cfg.includedGuests);
   const extraGuestsTotal = extraGuests * cfg.extraGuestFee;
-  const total = cfg.rate + extraGuestsTotal + rentalsTotal;
+  const subtotal = cfg.rate + extraGuestsTotal + rentalsTotal;
+  // ---- coupon (checked against this sheet's Coupons tab for the booking date)
+  let couponCode = '';
+  let discount = 0;
+  if (String(b.couponCode || '').trim()) {
+    const cp = findCoupon_(b.couponCode, date, cfg.timezone);
+    if (!cp.ok) return fail_(cp.error, 'coupon_invalid');
+    couponCode = cp.coupon.code;
+    discount = couponDiscount_(cp.coupon, subtotal);
+  }
+  const total = subtotal - discount;
   const depositDue = Math.min(cfg.deposit, total);
   if (Number(b.expectedTotal) !== total) return fail_('Prices were updated. Please refresh and review your summary.', 'price_changed');
 
@@ -380,16 +405,17 @@ function submitBooking_(b, dryRun) {
       name, "'" + mobile, email, facebook, guests,
       cfg.rate, lines.map(function (l) { return l.name + ' × ' + l.qty; }).join(', '), rentalsTotal, total, depositDue, amount, Math.max(0, total - amount),
       method, "'" + payRef, payDate, file.getUrl(), clean_(b.source, 20) || 'website', JSON.stringify(cleanUtm_(b.utm)), '',
-      '', '', extraGuests, extraGuestsTotal,
+      '', '', extraGuests, extraGuestsTotal, '', couponCode ? "'" + couponCode : '', couponCode ? discount : '',
     ]);
+    if (couponCode) ensureBookingHeaders_();
     if (lines.length) {
       const items = ss.getSheetByName(WB.TABS.ITEMS);
       items.getRange(items.getLastRow() + 1, 1, lines.length, 7).setValues(
         lines.map(function (l) { return [reference, date, l.id, l.name, l.qty, l.unitPrice, l.amount]; }));
     }
     SpreadsheetApp.flush();
-    log_('submitBooking', submissionId, reference, 'saved', date + ' · total ' + total);
-    result = { success: true, reference: reference, notify: { reference: reference, date: date, name: name, mobile: mobile, guests: guests, extraGuests: extraGuests, extraGuestsTotal: extraGuestsTotal, total: total, amount: amount, method: method, lines: lines, fileUrl: file.getUrl() } };
+    log_('submitBooking', submissionId, reference, 'saved', date + ' · total ' + total + (couponCode ? ' · coupon ' + couponCode + ' -' + discount : ''));
+    result = { success: true, reference: reference, notify: { reference: reference, date: date, name: name, mobile: mobile, guests: guests, extraGuests: extraGuests, extraGuestsTotal: extraGuestsTotal, total: total, amount: amount, method: method, lines: lines, fileUrl: file.getUrl(), couponCode: couponCode, discount: discount } };
   } finally {
     lock.releaseLock();
   }
@@ -463,10 +489,11 @@ function notifyTelegram_(n, cfg) {
     'Name: ' + esc(n.name) + ' · ' + esc(n.mobile),
     'Guests: ' + n.guests + (n.extraGuests ? ' (' + n.extraGuests + ' extra = ' + peso(n.extraGuestsTotal) + ')' : ''),
     n.lines.length ? 'Rentals: ' + esc(n.lines.map(function (l) { return l.name + ' × ' + l.qty; }).join(', ')) : 'Rentals: none',
+    n.couponCode ? 'Coupon: ' + esc(n.couponCode) + ' (−' + peso(n.discount) + ')' : '',
     'Total: ' + peso(n.total) + ' · Sent: ' + peso(n.amount) + ' via ' + esc(n.method),
     'Proof: ' + esc(n.fileUrl),
     'Status: Pending Payment Verification',
-  ].join('\n');
+  ].filter(function (l) { return l !== ''; }).join('\n');
   UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     payload: JSON.stringify({
@@ -678,6 +705,7 @@ function receiptHtml_(b, items, cfg) {
   const lines = [row('Floating cottage, day use (up to ' + cfg.includedGuests + ' guests)', peso(b.cottageRate))];
   if (b.extraGuests) lines.push(row('Extra guests × ' + b.extraGuests, peso(b.extraGuestsTotal)));
   items.forEach(function (i) { lines.push(row(i.name + ' × ' + i.qty, peso(i.amount))); });
+  if (b.discount) lines.push(row('Coupon ' + b.couponCode, '− ' + peso(b.discount)));
   const issued = Utilities.formatDate(new Date(), cfg.timezone, 'MMMM d, yyyy h:mm a');
   return '<html><body style="font-family:Arial,Helvetica,sans-serif;color:#08233f;font-size:12px;margin:28px;">' +
     '<table style="width:100%;border-collapse:collapse;"><tr>' +
@@ -804,6 +832,7 @@ function websiteEvent_(b, cfg) {
     b.email ? 'Email: ' + b.email : '',
     'Guests: ' + (b.guests == null ? '' : b.guests) + (b.extraGuests ? ' (' + b.extraGuests + ' extra)' : ''),
     'Rentals: ' + (b.rentals || 'none'),
+    b.discount ? 'Coupon: ' + b.couponCode + ' (−' + peso_(b.discount) + ')' : '',
     'Total: ' + peso_(b.total) + ' · Paid: ' + peso_(b.amountSent) + (b.paymentMethod ? ' via ' + b.paymentMethod : '') + ' · Balance: ' + peso_(b.balance),
     b.staffNotes ? 'Notes: ' + b.staffNotes : '',
     '',
@@ -1024,6 +1053,8 @@ function staffAction_(body) {
     case 'staffBlockDate': return owner ? staffBlockDate_(body, who) : ownerOnly();
     case 'staffUnblockDate': return owner ? staffUnblockDate_(body, who) : ownerOnly();
     case 'staffActivityLog': return owner ? staffActivityLog_(Number(body.limit) || 200) : ownerOnly();
+    case 'staffListCoupons': return owner ? staffListCoupons_() : ownerOnly();
+    case 'staffSaveCoupon': return owner ? staffSaveCoupon_(body.coupon || {}, who) : ownerOnly();
     case 'staffAddBooking': {
       const r = staffAddBooking_(body.booking || {}, who);
       if (r.success && !r.duplicate) {
@@ -1166,6 +1197,7 @@ function bookingFromRow_(r, tz) {
     hasProof: /drive\.google\.com|docs\.google\.com/.test(String(v(21))), source: String(v(22)), staffNotes: String(v(24)),
     reviewedBy: String(v(25)), reviewedAt: iso(26), extraGuests: n(27), extraGuestsTotal: n(28),
     hasReceipt: /drive\.google\.com|docs\.google\.com/.test(String(v(29))),
+    couponCode: normCouponCode_(v(30)), discount: n(31),
   };
 }
 
@@ -1533,6 +1565,168 @@ function fail_(error, code) { return { success: false, error: error, code: code 
 
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
+// ---------------------------------------------------------------- coupons
+
+/** The Coupons tab, created with its headers the first time it's needed. */
+function couponSheet_() {
+  const ss = ss_();
+  let sh = ss.getSheetByName(WB.TABS.COUPONS);
+  if (!sh) {
+    sh = ss.insertSheet(WB.TABS.COUPONS);
+    sh.getRange(1, 1, 1, WB.COUPON_HEADERS.length).setValues([WB.COUPON_HEADERS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A2:A').setNumberFormat('@');
+    sh.getRange('D2:D').setNumberFormat('@');
+  }
+  return sh;
+}
+
+/** Adds the Coupon Code / Discount headers to an older Bookings tab. */
+function ensureBookingHeaders_() {
+  const sheet = ss_().getSheetByName(WB.TABS.BOOKINGS);
+  if (!sheet.getRange(1, WB.COL.DISCOUNT).getValue()) {
+    sheet.getRange(1, 1, 1, WB.BOOKING_HEADERS.length).setValues([WB.BOOKING_HEADERS]);
+  }
+}
+
+function normCouponCode_(v) { return String(v == null ? '' : v).replace(/^'/, '').trim().toUpperCase().replace(/\s+/g, ''); }
+
+/** "2026-12-01 to 2026-12-03, 2026-12-08" → [{from, to}, …]. Unreadable parts are skipped. */
+function parseCouponRanges_(v, tz) {
+  if (Object.prototype.toString.call(v) === '[object Date]') { const d = dateKey_(v, tz); return d ? [{ from: d, to: d }] : []; }
+  const out = [];
+  String(v == null ? '' : v).replace(/^'/, '').split(/[,;\n]+/).forEach(function (part) {
+    const m = part.trim().match(/^(\d{4}-\d{2}-\d{2})(?:\s*(?:to|–|—|-|\.\.)\s*(\d{4}-\d{2}-\d{2}))?$/i);
+    if (!m || !isValidDate_(m[1]) || (m[2] && !isValidDate_(m[2]))) return;
+    const a = m[1], b = m[2] || m[1];
+    out.push(a <= b ? { from: a, to: b } : { from: b, to: a });
+  });
+  return out.sort(function (x, y) { return x.from < y.from ? -1 : x.from > y.from ? 1 : 0; });
+}
+
+function formatCouponRanges_(ranges) {
+  return ranges.map(function (r) { return r.from === r.to ? r.from : r.from + ' to ' + r.to; }).join(', ');
+}
+
+function readCoupons_(tz) {
+  return sheetRows_(ss_().getSheetByName(WB.TABS.COUPONS), 2).map(function (r, i) {
+    const t = String(r[1]).trim().toLowerCase();
+    const at = r[6];
+    return {
+      row: i + 2,
+      code: normCouponCode_(r[0]),
+      type: t === 'fixed' || t === 'peso' || t === 'amount' ? 'fixed' : 'percent',
+      value: Number(r[2]) || 0,
+      ranges: parseCouponRanges_(r[3], tz),
+      active: String(r[4]).trim().toUpperCase() !== 'FALSE',
+      note: String(r[5] == null ? '' : r[5]),
+      updatedAt: Object.prototype.toString.call(at) === '[object Date]' && !isNaN(at) ? at.toISOString() : String(at == null ? '' : at),
+      updatedBy: String(r[7] == null ? '' : r[7]),
+    };
+  }).filter(function (c) { return c.code; });
+}
+
+/** Same rounding as the website's couponDiscount(): whole pesos, never more than the subtotal. */
+function couponDiscount_(c, subtotal) {
+  const d = c.type === 'fixed' ? Math.round(c.value) : Math.round(subtotal * c.value / 100);
+  return Math.max(0, Math.min(subtotal, d));
+}
+
+function prettyRanges_(ranges) {
+  const md = function (ymd) { return Utilities.formatDate(new Date(ymd + 'T12:00:00Z'), 'UTC', 'MMM d'); };
+  return ranges.map(function (r) { return r.from === r.to ? md(r.from) : md(r.from) + '–' + md(r.to); }).join(', ');
+}
+
+/** The active coupon for this code, if the booking date falls inside one of its date ranges. */
+function findCoupon_(code, date, tz) {
+  const c = normCouponCode_(code);
+  if (!/^[A-Z0-9-]{3,20}$/.test(c)) return { ok: false, error: 'That coupon code isn\'t valid.' };
+  const coupon = readCoupons_(tz).filter(function (x) { return x.code === c; })[0];
+  if (!coupon || !coupon.active || !(coupon.value > 0)) return { ok: false, error: 'That coupon code isn\'t valid.' };
+  const fits = coupon.ranges.some(function (r) { return date >= r.from && date <= r.to; });
+  if (!fits) {
+    const upcoming = coupon.ranges.filter(function (r) { return r.to >= todayKey_(tz); });
+    return { ok: false, error: upcoming.length ? c + ' only works for bookings on ' + prettyRanges_(upcoming) + '.' : c + ' has expired.' };
+  }
+  return { ok: true, coupon: coupon };
+}
+
+/** Public: { code, date } → the discount to show in the booking summary. Never lists other codes. */
+function checkCoupon_(body) {
+  const cfg = readConfig_();
+  const date = String(body.date || '');
+  if (!isValidDate_(date)) return fail_('Please pick your date first.', 'invalid');
+  const r = findCoupon_(body.code, date, cfg.timezone);
+  if (!r.ok) return { success: true, valid: false, error: r.error };
+  return { success: true, valid: true, coupon: { code: r.coupon.code, type: r.coupon.type, value: r.coupon.value } };
+}
+
+function publicCoupon_(c, uses) {
+  return { code: c.code, type: c.type, value: c.value, ranges: c.ranges, active: c.active, note: c.note, updatedAt: c.updatedAt, updatedBy: c.updatedBy, uses: uses[c.code] || 0 };
+}
+
+/** Bookings that used each code (cancelled and rejected ones left out). */
+function couponUses_() {
+  const uses = {};
+  sheetRows_(ss_().getSheetByName(WB.TABS.BOOKINGS), 2).forEach(function (r) {
+    const code = normCouponCode_(r[WB.COL.COUPON - 1]);
+    if (code && !/cancel|reject/i.test(String(r[4]))) uses[code] = (uses[code] || 0) + 1;
+  });
+  return uses;
+}
+
+function staffListCoupons_() {
+  const cfg = readConfig_();
+  const uses = couponUses_();
+  return { success: true, today: todayKey_(cfg.timezone), coupons: readCoupons_(cfg.timezone).map(function (c) { return publicCoupon_(c, uses); }) };
+}
+
+/** Owner: create a coupon, or edit one when isNew is false. The code itself can't be renamed. */
+function staffSaveCoupon_(c, who) {
+  const cfg = readConfig_();
+  const code = normCouponCode_(c.code);
+  if (!/^[A-Z0-9-]{3,20}$/.test(code)) return fail_('Use 3 to 20 letters, numbers or dashes for the code.', 'invalid');
+  const type = String(c.type || '').toLowerCase();
+  if (WB.COUPON_TYPES.indexOf(type) < 0) return fail_('Choose percent off or peso off.', 'invalid');
+  const value = Number(c.value);
+  if (type === 'percent' && !(value >= 1 && value <= 100 && Math.floor(value) === value)) return fail_('Percent off must be a whole number from 1 to 100.', 'invalid');
+  if (type === 'fixed' && !(value >= 1 && value <= 1000000 && Math.floor(value) === value)) return fail_('Peso off must be a whole number of pesos.', 'invalid');
+  const raw = Array.isArray(c.ranges) ? c.ranges : [];
+  if (!raw.length) return fail_('Add at least one date range.', 'invalid');
+  if (raw.length > WB.COUPON_MAX_RANGES) return fail_('Use at most ' + WB.COUPON_MAX_RANGES + ' date ranges.', 'invalid');
+  const ranges = [];
+  for (let i = 0; i < raw.length; i++) {
+    const from = String(raw[i] && raw[i].from || ''), to = String(raw[i] && raw[i].to || raw[i] && raw[i].from || '');
+    if (!isValidDate_(from) || !isValidDate_(to)) return fail_('Please check the dates in range ' + (i + 1) + '.', 'invalid');
+    if (to < from) return fail_('Range ' + (i + 1) + ' ends before it starts.', 'invalid');
+    ranges.push({ from: from, to: to });
+  }
+  ranges.sort(function (x, y) { return x.from < y.from ? -1 : x.from > y.from ? 1 : 0; });
+  const active = c.active !== false;
+  const note = clean_(c.note, 120);
+  const isNew = c.isNew === true;
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return fail_('The booking system is busy. Please try again.', 'busy');
+  try {
+    const sheet = couponSheet_();
+    const existing = readCoupons_(cfg.timezone).filter(function (x) { return x.code === code; })[0];
+    if (isNew && existing) return fail_(code + ' already exists. Edit it instead.', 'invalid');
+    if (!isNew && !existing) return fail_(code + ' was not found. Reload the page.', 'not_found');
+    const now = new Date();
+    const values = ["'" + code, type, value, "'" + formatCouponRanges_(ranges), active, note, now, who];
+    if (existing) sheet.getRange(existing.row, 1, 1, values.length).setValues([values]);
+    else sheet.appendRow(values);
+    SpreadsheetApp.flush();
+    log_('staffSaveCoupon', '', '', isNew ? 'created' : 'updated',
+      code + ' · ' + (type === 'percent' ? value + '% off' : peso_(value) + ' off') + ' · ' + formatCouponRanges_(ranges) + (active ? '' : ' · disabled') + ' · by ' + who);
+    const saved = readCoupons_(cfg.timezone).filter(function (x) { return x.code === code; })[0];
+    return { success: true, coupon: publicCoupon_(saved, couponUses_()) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // ---------------------------------------------------------------- run these from the editor
 
 /** Creates any missing tabs and headers. Safe to run more than once; never deletes data. */
@@ -1558,6 +1752,7 @@ function setupWebsiteBookingSheet() {
   ensure(WB.TABS.ITEMS, WB.ITEM_HEADERS);
   ensure(WB.TABS.BLOCKED, WB.BLOCKED_HEADERS);
   ensure(WB.TABS.LOG, WB.LOG_HEADERS);
+  couponSheet_();
   const staff = ensure(WB.TABS.STAFF, WB.STAFF_HEADERS);
   staff.getRange('C2:C').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Owner', 'Staff'], true).setAllowInvalid(false).build());
   staff.getRange('D2:D').setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());

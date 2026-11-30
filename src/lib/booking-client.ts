@@ -1,12 +1,12 @@
 // Browser-side helpers for the booking flow: API calls, draft persistence, file preparation.
-import type { BookingConfig, Quote, RentalSelection, FieldErrors } from "@/lib/booking-rules";
+import type { AppliedCoupon, BookingConfig, Quote, RentalSelection, FieldErrors } from "@/lib/booking-rules";
 import { proofUpload } from "@/config/payment";
 
 export type AvailabilityResponse = { ok: true; cottages: number; taken: Record<string, number>; fetchedAt: string } | { ok: false; error: string };
 export type ConfigResponse = { ok: true; config: BookingConfig; testMode: boolean };
 export type SubmitResponse =
   | { ok: true; reference: string; duplicate: boolean; quote: Quote; testMode: boolean }
-  | { ok: false; error: string; code?: "price_changed" | "price_changed_backend" | "date_full" | "uncertain" | "retry" | "rejected"; fields?: FieldErrors; quote?: Quote };
+  | { ok: false; error: string; code?: "price_changed" | "price_changed_backend" | "coupon_invalid" | "date_full" | "uncertain" | "retry" | "rejected"; fields?: FieldErrors; quote?: Quote };
 
 async function getJson<T>(url: string, init?: RequestInit, timeoutMs = 20_000): Promise<T> {
   const ctrl = new AbortController();
@@ -23,6 +23,17 @@ export const fetchAvailability = () => getJson<AvailabilityResponse>("/api/avail
 export const fetchConfig = () => getJson<ConfigResponse>("/api/config");
 export const fetchStatus = (id: string) =>
   getJson<{ ok: boolean; state: "saved" | "not_found" | "unsupported" | "error"; reference?: string }>(`/api/bookings/status?id=${encodeURIComponent(id)}`, undefined, 15_000);
+
+/** A coupon the server accepted, remembered with the date it was checked for. */
+export type DatedCoupon = AppliedCoupon & { date: string };
+
+export async function checkCouponCode(code: string, date: string): Promise<{ ok: true; coupon: AppliedCoupon } | { ok: false; error: string }> {
+  try {
+    return await getJson("/api/coupon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, date }) }, 20_000);
+  } catch {
+    return { ok: false, error: "We couldn't check that code. Check your connection and try again." };
+  }
+}
 
 export async function submit(body: unknown): Promise<SubmitResponse> {
   try {
@@ -42,10 +53,11 @@ export type Draft = {
   details: { name: string; mobile: string; email: string; facebook: string; guests: number };
   rentals: RentalSelection;
   payment: { method: string; amount: string; reference: string; paymentDate: string };
+  coupon?: DatedCoupon | null;
   /** Set once a submit was attempted, so a reload checks status before allowing another submit. */
   submittedAt?: number;
 };
-export type Confirmation = { reference: string; name: string; date: string; total: number; deposit: number; amountPaid: number; guests: number; testMode: boolean };
+export type Confirmation = { reference: string; name: string; date: string; total: number; deposit: number; amountPaid: number; guests: number; testMode: boolean; couponCode?: string; discount?: number };
 
 const DRAFT = "fw_booking_draft_v1";
 const CONFIRM = "fw_booking_confirmation_v1";
