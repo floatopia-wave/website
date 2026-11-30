@@ -1,7 +1,7 @@
 import { track as vercelTrack } from "@vercel/analytics";
 
 // One place to report conversions. Providers are optional; with none configured this only queues.
-type EventName = "booking_started" | "booking_step" | "booking_submitted" | "booking_failed" | "inquiry_sent" | "cta_click" | "availability_date_tap";
+type EventName = "booking_started" | "booking_step" | "booking_submitted" | "booking_failed" | "inquiry_sent" | "cta_click" | "availability_date_tap" | "coupon_applied";
 
 declare global {
   interface Window { floatopiaEvents?: unknown[]; gtag?: (...a: unknown[]) => void; fbq?: (...a: unknown[]) => void }

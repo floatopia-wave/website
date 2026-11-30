@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, Copy, FileText, Info, Loader2, MessageCircle, Printer, RefreshCw, Upload, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, Copy, FileText, Info, Loader2, MessageCircle, Printer, RefreshCw, TicketPercent, Upload, X } from "lucide-react";
 import Calendar from "./Calendar";
 import { Field, Row, Spinner, Stepper } from "./ui";
 import {
-  fallbackConfig, hasErrors, manilaToday, quote as makeQuote, validateDetails, validatePayment, cleanSelection,
+  fallbackConfig, hasErrors, manilaToday, quote as makeQuote, validateDetails, validatePayment, cleanSelection, couponLabel, normalizeCouponCode,
   type BookingConfig, type FieldErrors, type RentalSelection,
 } from "@/lib/booking-rules";
 import {
-  clearConfirmation, clearDraft, fetchAvailability, fetchConfig, fetchStatus, formatDate, loadConfirmation, loadDraft,
+  checkCouponCode, clearConfirmation, clearDraft, fetchAvailability, fetchConfig, fetchStatus, formatDate, loadConfirmation, loadDraft,
   newSubmissionId, peso, prepareProof, saveConfirmation, saveDraft, submit,
-  type Confirmation, type Draft, type PreparedFile,
+  type Confirmation, type DatedCoupon, type Draft, type PreparedFile,
 } from "@/lib/booking-client";
 import { paymentMethods } from "@/config/payment";
 import { track, captureUtm } from "@/lib/analytics";
@@ -45,10 +45,16 @@ export default function BookingApp({ messengerUrl }: Props) {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [jumpTo, setJumpTo] = useState("");
+  const [coupon, setCoupon] = useState<DatedCoupon | null>(null);
+  const [couponInput, setCouponInput] = useState("");
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [couponError, setCouponError] = useState("");
   const lock = useRef(false);
   const topRef = useRef<HTMLDivElement>(null);
 
-  const q = useMemo(() => makeQuote(details.guests || 1, rentals, cfg), [details.guests, rentals, cfg]);
+  // A coupon only counts for the date it was checked for; picking another date sets it aside.
+  const activeCoupon = coupon && coupon.date === date ? coupon : null;
+  const q = useMemo(() => makeQuote(details.guests || 1, rentals, cfg, activeCoupon), [details.guests, rentals, cfg, activeCoupon]);
 
   // ---------- Loading ----------
   const loadAvailability = useCallback(async () => {
@@ -86,14 +92,14 @@ export default function BookingApp({ messengerUrl }: Props) {
       history.replaceState(history.state, "", location.pathname + (params.size ? `?${params}` : "") + location.hash);
     }
     if (preset) {
-      if (d) { setSubmissionId(d.submissionId); setDetails(d.details); setRentals(d.rentals); setPayment({ ...d.payment, paymentDate: d.payment.paymentDate || manilaToday() }); }
+      if (d) { setSubmissionId(d.submissionId); setDetails(d.details); setRentals(d.rentals); setCoupon(d.coupon ?? null); setPayment({ ...d.payment, paymentDate: d.payment.paymentDate || manilaToday() }); }
       else { clearConfirmation(); setSubmissionId(newSubmissionId()); }
       setDate(preset); setStep(0); setJumpTo(preset);
     }
     else if (conf && !d) { setConfirmation(conf); setStep(5); }
     else if (d) {
       setSubmissionId(d.submissionId);
-      setDate(d.date); setDetails(d.details); setRentals(d.rentals);
+      setDate(d.date); setDetails(d.details); setRentals(d.rentals); setCoupon(d.coupon ?? null);
       setPayment({ ...d.payment, paymentDate: d.payment.paymentDate || manilaToday() });
       setStep(Math.min(d.step, 4));
       if (d.submittedAt) { setStep(4); void checkStatus(d.submissionId, d); }
@@ -122,8 +128,8 @@ export default function BookingApp({ messengerUrl }: Props) {
   useEffect(() => {
     if (!hydrated || step === 5 || !submissionId) return;
     const prev = loadDraft();
-    saveDraft({ v: 1, submissionId, step, date, details, rentals, payment, submittedAt: prev?.submittedAt });
-  }, [hydrated, step, date, details, rentals, payment, submissionId]);
+    saveDraft({ v: 1, submissionId, step, date, details, rentals, payment, coupon, submittedAt: prev?.submittedAt });
+  }, [hydrated, step, date, details, rentals, payment, coupon, submissionId]);
 
   const goto = (s: number) => {
     setErrors({}); setNotice(""); setStep(s);
@@ -147,6 +153,18 @@ export default function BookingApp({ messengerUrl }: Props) {
     goto(step + 1);
   };
 
+  // ---------- Coupon ----------
+  const applyCoupon = async () => {
+    const code = normalizeCouponCode(couponInput);
+    if (!code || couponBusy) return;
+    setCouponBusy(true); setCouponError("");
+    const r = await checkCouponCode(code, date);
+    setCouponBusy(false);
+    if (r.ok) { setCoupon({ ...r.coupon, date }); setCouponInput(""); track("coupon_applied", { code: r.coupon.code }); }
+    else setCouponError(r.error);
+  };
+  const removeCoupon = () => { setCoupon(null); setCouponError(""); };
+
   // ---------- Payment file ----------
   const onFile = async (f: File | undefined | null) => {
     if (!f) return;
@@ -158,7 +176,7 @@ export default function BookingApp({ messengerUrl }: Props) {
 
   // ---------- Submission ----------
   const finish = (reference: string, amountPaid: number, isTest: boolean) => {
-    const c: Confirmation = { reference, name: details.name.trim(), date, total: q.total, deposit: q.deposit, amountPaid, guests: details.guests, testMode: isTest };
+    const c: Confirmation = { reference, name: details.name.trim(), date, total: q.total, deposit: q.deposit, amountPaid, guests: details.guests, testMode: isTest, couponCode: q.couponCode || undefined, discount: q.discount || undefined };
     saveConfirmation(c); clearDraft();
     setConfirmation(c); setSubmitState("idle"); setStep(5);
     track("booking_submitted", { value: q.total, reference });
@@ -173,9 +191,11 @@ export default function BookingApp({ messengerUrl }: Props) {
         const s = await fetchStatus(id);
         if (s.state === "saved" && s.reference) {
           if (d) { setDetails(d.details); setDate(d.date); }
+          const cp = d ? d.coupon : coupon;
+          const sq = makeQuote(d?.details.guests ?? details.guests, d?.rentals ?? rentals, cfg, cp && cp.date === (d?.date ?? date) ? cp : null);
           const c: Confirmation = {
             reference: s.reference, name: (d?.details.name ?? details.name).trim(), date: d?.date ?? date,
-            total: makeQuote(d?.details.guests ?? details.guests, d?.rentals ?? rentals, cfg).total,
+            total: sq.total, couponCode: sq.couponCode || undefined, discount: sq.discount || undefined,
             deposit: q.deposit, amountPaid: Number(d?.payment.amount ?? payment.amount) || 0, guests: d?.details.guests ?? details.guests, testMode,
           };
           saveConfirmation(c); clearDraft(); setConfirmation(c); setSubmitState("idle"); setStep(5);
@@ -210,6 +230,7 @@ export default function BookingApp({ messengerUrl }: Props) {
       rentals,
       payment: { ...payment, amount },
       file: { name: file!.name, type: file!.type, size: file!.size, base64: file!.base64 },
+      couponCode: activeCoupon?.code,
       expectedTotal: q.total,
       website: (document.getElementById("bk-website") as HTMLInputElement | null)?.value ?? "",
       utm: captureUtm(),
@@ -223,6 +244,7 @@ export default function BookingApp({ messengerUrl }: Props) {
     const d = loadDraft(); if (d) saveDraft({ ...d, submittedAt: undefined });
     lock.current = false; setSubmitState("idle");
     if (res.code === "date_full") { await loadAvailability(); setDate(""); goto(0); setNotice(res.error); return; }
+    if (res.code === "coupon_invalid") { setCoupon(null); goto(3); setNotice(res.error); return; }
     if (res.code === "price_changed" || res.code === "price_changed_backend") { await loadCfg(); goto(3); setNotice(res.error); return; }
     if (res.fields) setErrors(res.fields);
     setSubmitError(res.error);
@@ -231,6 +253,7 @@ export default function BookingApp({ messengerUrl }: Props) {
   const startOver = () => {
     clearConfirmation(); clearDraft();
     setConfirmation(null); setDate(""); setDetails(emptyDetails); setRentals({}); setFile(null); setAgree(false);
+    setCoupon(null); setCouponInput(""); setCouponError("");
     setPayment({ method: "GCash", amount: "", reference: "", paymentDate: manilaToday() });
     setSubmissionId(newSubmissionId()); lock.current = false; setSubmitState("idle"); setSubmitError("");
     loadAvailability(); goto(0);
@@ -393,10 +416,34 @@ export default function BookingApp({ messengerUrl }: Props) {
                 {q.extraGuests > 0 && <Row k={`${q.extraGuests} extra guest${q.extraGuests === 1 ? "" : "s"} × ${peso(q.extraGuestFee)}`} v={peso(q.extraGuestsTotal)} />}
                 {q.rentalLines.map((l) => <Row key={l.id} k={`${l.label} × ${l.qty}`} v={peso(l.amount)} />)}
                 {q.rentalLines.length === 0 && <Row k="Rentals" v="None" muted />}
+                {q.discount > 0 && <>
+                  <div className="border-t border-deep-900/10 pt-3"><Row k="Subtotal" v={peso(q.subtotal)} /></div>
+                  <Row k={<span className="text-sea-700">Coupon {q.couponCode}{activeCoupon ? ` (${couponLabel(activeCoupon)})` : ""}</span>} v={<span className="text-sea-700">−{peso(q.discount)}</span>} />
+                </>}
                 <div className="border-t border-deep-900/10 pt-3"><Row strong k="Total" v={peso(q.total)} /></div>
                 <Row k="Deposit to pay now" v={peso(q.deposit)} />
                 <Row k="Remaining balance" v={peso(q.balance)} muted />
               </dl>
+              <div className="mt-6 rounded-2xl p-4 ring-1 ring-deep-900/10">
+                {activeCoupon ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <p className="flex items-center gap-2"><TicketPercent size={18} className="flex-none text-sea-600" /><span><strong>{activeCoupon.code}</strong> applied · {couponLabel(activeCoupon)} · you save {peso(q.discount)}</span></p>
+                    <button type="button" onClick={removeCoupon} className="text-sm font-bold text-deep-900 underline">Remove</button>
+                  </div>
+                ) : (
+                  <Field id="bk-coupon" label="Coupon code" optional error={couponError}>
+                    <div className="flex gap-2">
+                      <input id="bk-coupon" className="input min-w-0 flex-1 uppercase" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20}
+                        value={couponInput} aria-invalid={!!couponError}
+                        onChange={(e) => { setCouponInput(e.target.value); setCouponError(""); }}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void applyCoupon(); } }} />
+                      <button type="button" onClick={() => void applyCoupon()} disabled={couponBusy || !couponInput.trim()} className="btn btn-outline btn-sm flex-none" aria-busy={couponBusy}>
+                        {couponBusy ? <Spinner /> : "Apply"}
+                      </button>
+                    </div>
+                  </Field>
+                )}
+              </div>
               <div className="mt-6 space-y-2 rounded-2xl bg-foam-100 p-5 text-sm text-deep-900">
                 <p className="font-bold">Booking notes</p>
                 <p>{cfg.depositPolicy}</p>
@@ -512,6 +559,7 @@ export default function BookingApp({ messengerUrl }: Props) {
               <Row k="Cottage" v={peso(q.cottageRate)} />
               {q.extraGuests > 0 && <Row k={`+${q.extraGuests} guests`} v={peso(q.extraGuestsTotal)} />}
               {q.rentalLines.map((l) => <Row key={l.id} k={`${l.label} × ${l.qty}`} v={peso(l.amount)} />)}
+              {q.discount > 0 && <Row k={<span className="text-sea-700">Coupon {q.couponCode}</span>} v={<span className="text-sea-700">−{peso(q.discount)}</span>} />}
               <div className="border-t border-deep-900/10 pt-3"><Row strong k="Total" v={peso(q.total)} /></div>
               <Row k="Deposit" v={peso(q.deposit)} muted />
             </dl>
@@ -564,6 +612,7 @@ function ConfirmationView({ c, cfg, messengerUrl, onNew, topRef }: { c: Confirma
             <Row k="Date" v={formatDate(c.date, { weekday: "short", month: "short", day: "numeric", year: "numeric" })} />
             <Row k="Time" v={`${cfg.startTime} to ${cfg.endTime}`} muted />
             <Row k="Guests" v={c.guests} />
+            {c.discount ? <Row k={`Coupon ${c.couponCode ?? ""}`} v={`−${peso(c.discount)}`} /> : null}
             <Row k="Total amount" v={peso(c.total)} />
             <Row k="Amount sent" v={peso(c.amountPaid)} />
             <Row k="Payment status" v={<span className="rounded-full bg-sun-300/60 px-2.5 py-0.5 text-xs font-bold">Pending verification</span>} />

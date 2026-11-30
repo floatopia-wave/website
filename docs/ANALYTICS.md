@@ -27,6 +27,6 @@ Booking source: UTM parameters on the landing URL (`?utm_source=facebook&utm_cam
 
 ## Ready for later
 
-- **Discount codes:** the old Lovable portal had Supabase coupons. To bring them back without Lovable, add a `validateCoupon` action to Apps Script and a `discount` line in `quote()`.
+- **Discount codes:** done. See "Coupons" in `BACKEND_INTEGRATION.md`. The booking flow sends a `coupon_applied` event.
 - **Reviews:** add a `reviews` list in `src/config/content.ts` with real, attributed reviews only, and a section component. Don't add review structured data until reviews are real.
 - **Automated notifications:** Telegram alerts stay in Apps Script. Customer SMS/email confirmations belong there too, after a booking is saved.

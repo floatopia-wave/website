@@ -188,3 +188,13 @@ extra group (for days the owner deliberately takes a 3rd booking) and the Activi
 `saved_overbooked` with the name of whoever saved it. The existing Floatopia Waves Calendar sheet is never written.
 
 Backend action: `staffAddBooking` (any signed-in staff member). The site route is `POST /api/staff/manual`.
+
+## Coupons
+
+The owner makes coupon codes on the staff page (**Coupons** tab, owners only). Each code is either percent off (1 to 100) or peso off, comes off the whole booking (cottage, extra guests and rentals, never below ₱0), and has one or more **booking-date ranges**, for example Dec 1 to 3 and Dec 8 to 10 under one code. The date that counts is the day the guest comes, not the day they book. Codes can be edited or disabled; they can't be renamed or deleted, so old bookings keep pointing at the right code.
+
+- Codes live in the sheet's **Coupons** tab (created automatically the first time): Code, Type (`percent` or `fixed`), Value, Valid Dates (`2026-12-01 to 2026-12-03, 2026-12-08 to 2026-12-10`), Active, Note, Updated At, Updated By. Editing the tab by hand works too.
+- Guests type the code on the **Summary** step of `/booking` and see the subtotal, the coupon line and the new total. The site asks the backend (`checkCoupon`) through `POST /api/coupon` (12 tries per 10 minutes per visitor).
+- On submit the site and then the backend check the code again for that date and recompute the total. A code that stopped working sends the guest back to the summary with the reason; nothing is saved.
+- Bookings get two new columns, **Coupon Code** and **Discount**, added to the header automatically. Total, deposit and balance are after the discount. The staff page, PDF receipt, Telegram alert and Google Calendar event show the coupon line.
+- Backend actions: `checkCoupon` (public, needs the site secret), `staffListCoupons` and `staffSaveCoupon` (owner). Site routes: `POST /api/coupon`, `GET/POST /api/staff/coupons`.

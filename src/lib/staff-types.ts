@@ -38,7 +38,26 @@ export type StaffBooking = {
   origin?: "website" | "calendar";
   legacyRow?: number;
   hasReceipt?: boolean;
+  /** Coupon the guest used, and the pesos it took off the total. */
+  couponCode?: string;
+  discount?: number | null;
 };
+
+export type CouponRange = { from: string; to: string };
+/** A coupon code as the owner manages it on the staff page (Coupons tab of the sheet). */
+export type StaffCoupon = {
+  code: string;
+  type: "percent" | "fixed";
+  value: number;
+  ranges: CouponRange[];
+  active: boolean;
+  note: string;
+  updatedAt: string;
+  updatedBy: string;
+  /** Bookings that used it, not counting cancelled or rejected ones. */
+  uses: number;
+};
+export type CouponInput = Omit<StaffCoupon, "updatedAt" | "updatedBy" | "uses"> & { isNew: boolean };
 
 export type RentalOption = { id: string; name: string; price: number; unit: string; maxQty: number };
 

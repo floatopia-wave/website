@@ -1,10 +1,10 @@
 // Server-only calls to the website Apps Script for the staff dashboard.
 // The backend secret is added by `call` and never reaches the browser.
 // BOOKING_MODE=mock serves sample data and two demo logins, with no backend calls at all.
-import { call, isMock } from "@/lib/apps-script.server";
+import { call, isMock, mockCoupons } from "@/lib/apps-script.server";
 import {
   isBlocking, PENDING,
-  type BookingUpdate, type BookingsResponse, type CalendarResponse, type LogEntry, type ManualBooking, type ManualBookingResult, type StaffBooking, type StaffUser,
+  type BookingUpdate, type BookingsResponse, type CalendarResponse, type CouponInput, type LogEntry, type ManualBooking, type ManualBookingResult, type StaffBooking, type StaffCoupon, type StaffUser,
 } from "@/lib/staff-types";
 import type { Session } from "@/lib/staff-session.server";
 
@@ -74,6 +74,16 @@ export async function activityLog(s: Session): Promise<ApiResult<{ entries: LogE
   return staffCall("staffActivityLog", { ...auth(s), limit: 300 });
 }
 
+export async function listCoupons(s: Session): Promise<ApiResult<{ coupons: StaffCoupon[]; today: string }>> {
+  if (isMock()) return s.role === "Owner" ? { ok: true, data: mock.coupons() } : { ok: false, status: 403, error: "Owner access required.", code: "forbidden" };
+  return staffCall("staffListCoupons", auth(s));
+}
+
+export async function saveCoupon(s: Session, coupon: CouponInput): Promise<ApiResult<{ coupon: StaffCoupon }>> {
+  if (isMock()) return mock.saveCoupon(s, coupon);
+  return staffCall("staffSaveCoupon", { ...auth(s), coupon });
+}
+
 export async function receipt(s: Session, reference: string): Promise<ApiResult<{ mimeType: string; name: string; base64: string }>> {
   if (isMock()) {
     // Smallest valid one-page PDF, so the demo download opens.
@@ -113,7 +123,8 @@ const mock = (() => {
     const extra = Math.max(0, guests - 25);
     const items = i % 3 === 0 ? [{ id: "jetski", name: "Jetski", qty: 1, unitPrice: 7000, amount: 7000 }] : i % 3 === 1 ? [{ id: "snorkel", name: "Snorkel set", qty: 4, unitPrice: 150, amount: 600 }] : [];
     const rentalsTotal = items.reduce((s, x) => s + x.amount, 0);
-    const total = 4500 + extra * 100 + rentalsTotal;
+    const discount = i === 4 ? Math.round((4500 + extra * 100 + rentalsTotal) * 0.1) : 0;
+    const total = 4500 + extra * 100 + rentalsTotal - discount;
     const sent = i % 4 === 0 ? total : 2000;
     const date = add(today, [2, 3, 0, 0, 9, -6, 5, 14, 3, 7][i]!);
     return {
@@ -126,6 +137,7 @@ const mock = (() => {
       paymentMethod: i % 2 ? "PNB" : "GCash", paymentReference: String(90123450 + i), paymentDate: add(today, -1), hasProof: true, source: "website",
       staffNotes: i === 3 ? "Bringing a birthday cake" : "", reviewedBy: statuses[i] === PENDING ? "" : "Demo Owner",
       reviewedAt: statuses[i] === PENDING ? "" : new Date(Date.now() - 3600e3).toISOString(), extraGuests: extra, extraGuestsTotal: extra * 100, items,
+      ...(discount ? { couponCode: "WELCOME10", discount } : {}),
     };
   });
   const calRows: [number, string, string, string, number, number, string, string][] = [
@@ -146,6 +158,7 @@ const mock = (() => {
   for (const b of bookings) if (b.origin === "calendar" && isBlocking(b.status)) legacy[b.date] = (legacy[b.date] ?? 0) + 1;
   const log: LogEntry[] = [{ at: new Date().toISOString(), action: "staffLogin", reference: "", result: "signed_in", detail: "owner@demo.test" }];
   const note = (action: string, reference: string, result: string, detail: string) => log.unshift({ at: new Date().toISOString(), action, reference, result, detail });
+  const couponUses = (code: string) => bookings.filter((b) => b.couponCode === code && !/cancel|reject/i.test(b.status)).length;
   const taken = () => {
     const t: Record<string, number> = {};
     for (const b of bookings) if (b.origin !== "calendar" && isBlocking(b.status)) t[b.date] = (t[b.date] ?? 0) + 1;
@@ -236,6 +249,19 @@ const mock = (() => {
       blockedRows.push({ date, cottages, reason });
       note("staffBlockDate", "", "blocked", `${date} · by ${s.name}`);
       return { ok: true, data: {} };
+    },
+    coupons(): { coupons: StaffCoupon[]; today: string } {
+      return { today: manila(), coupons: mockCoupons.map((c) => ({ ...structuredClone(c), uses: couponUses(c.code) })) };
+    },
+    saveCoupon(s: Session, c: CouponInput): ApiResult<{ coupon: StaffCoupon }> {
+      if (s.role !== "Owner") return { ok: false, status: 403, error: "Owner access required.", code: "forbidden" };
+      const i = mockCoupons.findIndex((x) => x.code === c.code);
+      if (c.isNew && i >= 0) return { ok: false, status: 400, error: `${c.code} already exists. Edit it instead.`, code: "invalid" };
+      if (!c.isNew && i < 0) return { ok: false, status: 404, error: `${c.code} was not found.`, code: "not_found" };
+      const saved = { code: c.code, type: c.type, value: c.value, ranges: [...c.ranges].sort((a, b) => a.from.localeCompare(b.from)), active: c.active, note: c.note, updatedAt: new Date().toISOString(), updatedBy: s.name || s.email };
+      if (i >= 0) mockCoupons[i] = saved; else mockCoupons.push(saved);
+      note("staffSaveCoupon", "", c.isNew ? "created" : "updated", `${c.code} · by ${saved.updatedBy}`);
+      return { ok: true, data: { coupon: { ...saved, uses: couponUses(c.code) } } };
     },
     unblock(s: Session, date: string): ApiResult<object> {
       if (s.role !== "Owner") return { ok: false, status: 403, error: "Owner access required.", code: "forbidden" };

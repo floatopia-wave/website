@@ -2,7 +2,7 @@
 // a separate Apps Script on the "Floatopia Waves Website Bookings" sheet. The existing
 // Floatopia Apps Script is not called. URL and secret come from env vars, never the browser.
 import { APPS_SCRIPT_URL, APPS_SCRIPT_SECRET, BOOKING_MODE } from "astro:env/server";
-import { fallbackConfig, type BookingConfig, type Quote } from "@/lib/booking-rules";
+import { fallbackConfig, inRanges, isCouponCode, normalizeCouponCode, type AppliedCoupon, type BookingConfig, type DateRange, type Quote } from "@/lib/booking-rules";
 
 export type Availability = { cottages: number; taken: Record<string, number> };
 export type SubmitResult =
@@ -61,6 +61,16 @@ function mockAvailability(): Availability {
 }
 const mockSubmissions = new Map<string, string>();
 
+/** Demo coupons (BOOKING_MODE=mock), shared with the staff page's mock so coupons made there work in the demo booking form. */
+export type MockCoupon = AppliedCoupon & { ranges: DateRange[]; active: boolean; note: string; updatedAt: string; updatedBy: string };
+export const mockCoupons: MockCoupon[] = (() => {
+  const d = (n: number) => new Date(Date.now() + 8 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
+  return [
+    { code: "WELCOME10", type: "percent", value: 10, ranges: [{ from: d(0), to: d(30) }, { from: d(45), to: d(60) }], active: true, note: "Demo: 10% off", updatedAt: new Date().toISOString(), updatedBy: "Demo Owner" },
+    { code: "LESS500", type: "fixed", value: 500, ranges: [{ from: d(2), to: d(4) }], active: true, note: "Demo: ₱500 off", updatedAt: new Date().toISOString(), updatedBy: "Demo Owner" },
+  ];
+})();
+
 // ---------- Public API ----------
 export async function getAvailability(): Promise<{ ok: true; data: Availability } | { ok: false; error: string }> {
   if (isMock()) return { ok: true, data: mockAvailability() };
@@ -109,6 +119,27 @@ export async function getConfig(): Promise<BookingConfig> {
   return fallbackConfig(a.ok ? a.data.cottages : 2);
 }
 
+export type CouponCheck = { ok: true; coupon: AppliedCoupon } | { ok: false; error: string; unavailable?: boolean };
+
+/** Is this code good for this booking date? The backend's Coupons tab decides. */
+export async function checkCoupon(rawCode: string, date: string): Promise<CouponCheck> {
+  const code = normalizeCouponCode(rawCode);
+  if (!isCouponCode(code)) return { ok: false, error: "That coupon code isn't valid." };
+  if (isMock()) {
+    const c = mockCoupons.find((x) => x.code === code && x.active);
+    if (!c) return { ok: false, error: "That coupon code isn't valid." };
+    if (!inRanges(date, c.ranges)) return { ok: false, error: `${code} doesn't work for that date.` };
+    return { ok: true, coupon: { code: c.code, type: c.type, value: c.value } };
+  }
+  const r = await call<{ success?: boolean; valid?: boolean; error?: string; coupon?: Partial<AppliedCoupon> }>("checkCoupon", { code, date }, 15_000);
+  if (!r.ok || r.json.success !== true) return { ok: false, unavailable: true, error: "We couldn't check that code right now. Please try again." };
+  const c = r.json.coupon;
+  if (r.json.valid !== true || !c || typeof c.code !== "string" || (c.type !== "percent" && c.type !== "fixed") || !(typeof c.value === "number" && c.value > 0)) {
+    return { ok: false, error: r.json.error || "That coupon code isn't valid." };
+  }
+  return { ok: true, coupon: { code: c.code, type: c.type, value: c.value } };
+}
+
 export type SubmitInput = {
   submissionId: string;
   date: string;
@@ -149,6 +180,7 @@ export async function submitBooking(b: SubmitInput): Promise<SubmitResult> {
       facebook: b.facebook,
       guests: b.guests,
       rentals: q.rentalLines.map((l) => ({ id: l.id, qty: l.qty })),
+      couponCode: q.couponCode,
       expectedTotal: q.total,
       payment: b.payment,
       file: { name: b.file.name, mimeType: b.file.type, base64: b.file.base64 },
@@ -164,6 +196,7 @@ export async function submitBooking(b: SubmitInput): Promise<SubmitResult> {
   if (r.json.success === true && r.json.reference) return { ok: true, reference: r.json.reference, duplicate: r.json.duplicate };
   if (r.json.code === "date_full") return { ok: false, error: "date_full", retryable: false };
   if (r.json.code === "price_changed") return { ok: false, error: "price_changed", retryable: false };
+  if (r.json.code === "coupon_invalid") return { ok: false, error: "coupon_invalid:" + (r.json.error || "That coupon code no longer works."), retryable: false };
   if (r.json.code === "busy") return { ok: false, error: "The booking system is busy. Please try again in a moment.", retryable: true };
   return { ok: false, error: r.json.error || "The booking was not accepted.", retryable: false };
 }
