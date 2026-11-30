@@ -22,6 +22,33 @@ export const cottageInclusions: Inclusion[] = [
   { id: "power", title: "Free electricity", text: "Charge all your devices all day." },
 ];
 
+export type CottageUnit = { id: string; name: string; nickname: string; text: string; highlights: string[]; mediaKey: "cottages.one" | "cottages.two"; moreKey: "cottages.one.more" | "cottages.two.more" };
+
+/**
+ * The two floating cottages. Both have the same rate, hours and inclusions; a booking reserves
+ * one of them, and the calendar shows "1 left" when the other is already taken.
+ */
+export const cottageUnits: CottageUnit[] = [
+  {
+    id: "cottage-1",
+    name: "Cottage 1",
+    nickname: "The original",
+    text: "Where Floatopia began. Green railings, a big green slide straight into the sea and an upper deck for the best view of the bay.",
+    highlights: ["Two decks", "Green water slide", "Where it all started"],
+    mediaKey: "cottages.one",
+    moreKey: "cottages.one.more",
+  },
+  {
+    id: "cottage-2",
+    name: "Cottage 2",
+    nickname: "The newest",
+    text: "Our newest build, all fresh natural wood, with a covered room at the back, benches and a long table, its own slide and stairs up to the lookout deck.",
+    highlights: ["Covered back room", "Its own slide", "Fresh natural wood"],
+    mediaKey: "cottages.two",
+    moreKey: "cottages.two.more",
+  },
+];
+
 export const cottageContent = {
   /** What guests should bring. Written for the owner, edit freely. */
   whatToBring: [
@@ -53,6 +80,8 @@ export const cottageContent = {
 export type Faq = { q: string; a: string };
 
 export const cottageFaq: Faq[] = [
+  { q: "How many cottages are there?", a: `Two. Both have the same rate, hours and inclusions, and each booking reserves one whole cottage for your group. When the calendar says "1 left", one cottage is still open that day.` },
+  { q: "Can we book both cottages for a big group?", a: `Yes. Book each cottage separately for the same date, or message us and we'll set it up. Two cottages can take up to ${cottage.maxGuests * 2} guests together.` },
   { q: "What are the cottage hours?", a: `The cottage is yours from ${cottage.startTime} to ${cottage.endTime} on the date you book.` },
   { q: "How many guests does the rate cover?", a: `The ${peso(cottage.rate)} rate covers up to ${cottage.includedGuests} guests. Each additional guest is ${peso(cottage.extraGuestFee)}, up to ${cottage.maxGuests} guests in total.` },
   { q: "How do we get to the cottage?", a: "Meet us at Bakhawan Resort. The boat ride to the floating cottage and back is free, and unli balikan." },

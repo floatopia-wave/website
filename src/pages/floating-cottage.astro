@@ -6,11 +6,12 @@ import SectionHeading from "@/components/SectionHeading.astro";
 import Faq from "@/components/Faq.astro";
 import BookingCta from "@/components/BookingCta.astro";
 import AvailabilitySection from "@/components/AvailabilitySection.astro";
+import TwoCottages from "@/components/TwoCottages.astro";
 import { media } from "@/config/media";
 import { cottage, deposit, peso } from "@/config/pricing";
 import { cottageContent, cottageFaq, cottageInclusions } from "@/config/content";
 import { seo } from "@/config/seo";
-import { ArrowRight, Clock, Users, UserPlus, Sun, Info, Ship, Droplets, Flame, Waves, Baby, ArrowDownToLine, LifeBuoy, ShieldCheck, Bath, PlugZap, Check } from "lucide-react";
+import { ArrowRight, Clock, Users, UserPlus, Sun, Info, Ship, Droplets, Flame, Waves, Baby, ArrowDownToLine, LifeBuoy, ShieldCheck, Bath, PlugZap, Check, House as Home } from "lucide-react";
 
 const inclusionIcons = { boat: Ship, water: Droplets, grill: Flame, pool: Waves, slide: Baby, jump: ArrowDownToLine, lifejacket: LifeBuoy, lifeguard: ShieldCheck, cr: Bath, power: PlugZap } as Record<string, typeof Check>;
 
@@ -21,6 +22,7 @@ const pending = [
   { title: "House rules", items: cottageContent.houseRules },
 ];
 const facts = [
+  { Icon: Home, label: "Cottages", value: `${cottage.count} floating cottages, one per booking` },
   { Icon: Sun, label: "Booking", value: cottage.bookingModel },
   { Icon: Clock, label: "Hours", value: `${cottage.startTime} to ${cottage.endTime}` },
   { Icon: Users, label: "Included guests", value: `Up to ${cottage.includedGuests}` },
@@ -30,9 +32,10 @@ const facts = [
 const offerLd = { "@context": "https://schema.org", "@type": "Offer", name: cottage.name, price: cottage.rate, priceCurrency: "PHP", url: "/booking", eligibleQuantity: { "@type": "QuantitativeValue", maxValue: cottage.includedGuests, unitText: "guests" } };
 ---
 <BaseLayout title={seo.cottage.title} description={seo.cottage.description} jsonLd={[offerLd]}>
-  <PageHero eyebrow="The Floating Cottage" title="Your own floating <em>world</em> for the day." intro={`A full day on the water off Samal Island, for up to ${cottage.includedGuests} guests, with a free boat ride from Bakhawan Resort.`} item={media["cottage.hero"]}>
+  <PageHero eyebrow={`${cottage.count} Floating Cottages`} title="Your own floating <em>world</em> for the day." intro={`Two floating cottages off Samal Island. Book one for a full day on the water, for up to ${cottage.includedGuests} guests, with a free boat ride from Bakhawan Resort.`} item={media["cottage.hero"]}>
     <div class="mt-8 flex flex-wrap gap-2.5">
-            <span class="chip">{cottage.startTime} → {cottage.endTime}</span>
+      <span class="chip">{cottage.count} cottages</span>
+      <span class="chip">{cottage.startTime} → {cottage.endTime}</span>
       <span class="chip">{cottage.includedGuests} guests included</span>
     </div>
     <div slot="sticker" class="sticker absolute -bottom-6 -left-3 size-32 sm:-left-8 sm:size-36"><span><span class="block font-display text-3xl font-bold leading-none sm:text-4xl">{peso(cottage.rate)}</span><span class="mt-1 block text-xs font-bold sm:text-sm">up to {cottage.includedGuests} pax</span></span></div>
@@ -44,7 +47,7 @@ const offerLd = { "@context": "https://schema.org", "@type": "Offer", name: cott
       <div class="lg:col-span-7">
         <SectionHeading eyebrow="Overview" title="Spend the day on the sea, not beside it." />
         <div class="reveal mt-6 space-y-5 text-lg leading-relaxed text-muted">
-          <p>The Floatopia Waves cottage sits out on the water, so the sea isn't the view, it's the neighborhood. The cottage is yours from {cottage.startTime} to {cottage.endTime} on the day you book.</p>
+          <p>Floatopia Waves has {cottage.count} floating cottages out on the water, so the sea isn't the view, it's the neighborhood. Each booking reserves one whole cottage, yours from {cottage.startTime} to {cottage.endTime} on the day you book.</p>
           <p>It's built for groups. One rate covers up to {cottage.includedGuests} guests ({peso(cottage.extraGuestFee)} for each guest after that), which makes it an easy pick for family reunions, barkada trips, team outings and birthdays. Add jetski rides, paddle boards or snorkel gear to make it a full ocean day.</p>
         </div>
         <ul class="reveal mt-10 grid gap-3 sm:grid-cols-2">
@@ -60,7 +63,7 @@ const offerLd = { "@context": "https://schema.org", "@type": "Offer", name: cott
       <aside class="lg:col-span-5">
         <div class="card reveal p-7 sm:p-8 lg:sticky lg:top-28">
           <p class="eyebrow">Pricing</p>
-          <p class="mt-4 font-display text-5xl font-bold">{peso(cottage.rate)}<span class="ml-2 align-middle text-base font-semibold text-muted">per day</span></p>
+          <p class="mt-4 font-display text-5xl font-bold">{peso(cottage.rate)}<span class="ml-2 align-middle text-base font-semibold text-muted">per cottage, per day</span></p>
           <p class="mt-2 text-muted">One cottage, {cottage.startTime} to {cottage.endTime}, for up to {cottage.includedGuests} guests. {peso(cottage.extraGuestFee)} per additional guest, up to {cottage.maxGuests}.</p>
           <ul class="mt-5 space-y-2 text-sm">
             {cottageInclusions.slice(0, 4).map((i) => <li class="flex gap-2"><Check size={16} className="mt-0.5 flex-none text-sea-500" />{i.title}</li>)}
@@ -72,6 +75,8 @@ const offerLd = { "@context": "https://schema.org", "@type": "Offer", name: cott
       </aside>
     </div>
   </section>
+
+  <TwoCottages eyebrow="Meet the cottages" title="Two cottages. <em>Pick a date,</em> we'll have one ready." intro={`Both cottages have the same rate, hours and inclusions, so your group gets the same great day in either one. The calendar counts them separately: "1 left" means one cottage is still open that day. Big group? Book both for the same date.`} more class="pt-0! sm:pt-0!" />
 
   <!-- Inclusions -->
   <section id="inclusions" class="scroll-mt-24 bg-deep-900 py-24 text-white sm:py-28">

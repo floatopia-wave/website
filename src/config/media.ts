@@ -67,6 +67,12 @@ export const media = {
   "exp.snorkel": img("/assets/watersports/snorkel-underwater", "Underwater shot of a snorkeler in a mask swimming toward the camera", "Underwater or surface shot of snorkeling", "4/5", false, "50% 50%"),
   "exp.relax": img("/assets/activities/swimming-by-the-cottage", "Guests in life jackets and swim rings floating in the sea next to the cottage", "Friends or family unwinding on the deck", "4/5", false, "40% 60%"),
 
+  // The two cottages (home page and Floating Cottage page)
+  "cottages.one": img("/assets/cottage/cottage-1-paddlers", "Cottage 1, the original Floatopia cottage, with its green slide and railings, a boat moored alongside and guests on paddle boards in front", "Cottage 1 (the original, green slide) from the water", "4/3", false, "50% 55%"),
+  "cottages.one.more": img("/assets/hero/cottage-aerial-guests", "A big group in life vests waving from both decks of Cottage 1", "Cottage 1 with guests", "4/3", false, "50% 45%"),
+  "cottages.two": img("/assets/cottage/cottage-2-side", "Cottage 2, the newest Floatopia cottage in fresh natural wood, with benches, a long table, stairs to the top deck and a slide", "Cottage 2 (the newest, natural wood) from the water", "4/3", false, "55% 55%"),
+  "cottages.two.more": img("/assets/cottage/cottage-2-aerial", "Cottage 2 from above, floating on clear turquoise water", "Cottage 2 from above", "4/3", false, "50% 55%"),
+
   // Floating Cottage page
   "cottage.hero": img("/assets/cottage/cottage-paddle-boards", "The floating cottage on calm water off Samal Island, with its slide, covered deck and comfort room cabin", "Hero shot of the cottage", "21/9", false, "62% 45%"),
   "cottage.detail1": img("/assets/gallery/group-under-roof", "A large group posing on the open deck under the cottage roof, with the sea on both sides", "Interior or deck detail", "4/3", false, "50% 60%"),
@@ -129,6 +135,10 @@ export const gallery: GalleryItem[] = [
   g("group-boards", "Guests and Memories", img("/assets/gallery/group-boat-boards", "A group on paddle boards beside a boat in shallow water", "Group on the water", "16/9", false), "wide"),
   g("team", "Guests and Memories", img("/assets/gallery/team-on-deck", "The Floatopia Waves team on the cottage deck", "Our team", "3/4", false), "tall"),
   g("group-roof", "Guests and Memories", img("/assets/gallery/group-under-roof", "A large group under the cottage roof", "Group on the deck", "4/3", false)),
+  g("cottage-two-side", "Floating Cottage", img("/assets/cottage/cottage-2-side", "Cottage 2, the newest cottage, in natural wood on turquoise water", "Cottage 2", "16/9", false), "wide"),
+  g("cottage-one-paddlers", "Floating Cottage", img("/assets/cottage/cottage-1-paddlers", "Cottage 1 with its green slide, guests paddle boarding around it", "Cottage 1", "16/9", false), "wide"),
+  g("cottage-two-front", "Floating Cottage", img("/assets/cottage/cottage-2-front", "The open deck of Cottage 2 with its slide and lookout", "Cottage 2 deck", "16/9", false)),
+  g("cottage-two-aerial", "Floating Cottage", img("/assets/cottage/cottage-2-aerial", "Cottage 2 from above on clear water", "Cottage 2 from above", "16/9", false)),
   g("cottage-2", "Floating Cottage", img("/assets/cottage/cottage-aerial-group", "The cottage from a drone, guests seated along the edge of the deck", "Cottage from above", "16/9", false)),
   g("paddle-2", "Watersports", img("/assets/watersports/temp-paddle-2", "Paddle board on blue water", "Paddle board", "3/4", true)),
 ];
