@@ -35,6 +35,9 @@ export const seo = {
 
 export const defaultOgImage = "/assets/og/og-default.jpg";
 
+/** Square logo used for Google's logo and site icon (PNG, 512x512). */
+export const logoImage = "/assets/icons/logo-512.png";
+
 /**
  * Google Search Console "HTML tag" verification code: only the content="..." value.
  * Leave null until the owner copies it from Search Console.
@@ -55,6 +58,7 @@ export function businessJsonLd(siteUrl: string) {
     alternateName: business.name,
     url: siteUrl,
     image: new URL(defaultOgImage, siteUrl).toString(),
+    logo: new URL(logoImage, siteUrl).toString(),
     description: seo.home.description,
     address: {
       "@type": "PostalAddress",
@@ -70,5 +74,16 @@ export function businessJsonLd(siteUrl: string) {
     ...(sameAs.length ? { sameAs } : {}),
     priceRange: `₱${cottage.rate.toLocaleString()}`,
     currenciesAccepted: "PHP",
+  };
+}
+
+/** WebSite structured data: tells Google the site name to show above results (home page only). */
+export function websiteJsonLd(siteUrl: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: business.name,
+    alternateName: business.legalName,
+    url: siteUrl,
   };
 }
