@@ -3,7 +3,7 @@ import { Download, ImageDown, Plus, Receipt, Share2, Trash2, X } from "lucide-re
 import { rentals as siteRentals } from "@/config/pricing";
 import { expected, fromCalendar, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
 import {
-  drawReceipt, EDEN_LABEL, lineId, pesoCents, receiptFileName, receiptFromBooking, blankReceipt, receiptPdf, receiptPng, receiptTotals, saveBlob,
+  drawReceipt, EDEN_LABEL, lineId, pesoCents, receiptFileName, receiptFromBooking, blankReceipt, receiptPdf, receiptPng, receiptTotals, saveBlob, balanceLabel,
   type ReceiptData, type ReceiptLine, type ReceiptLineKind,
 } from "./receipt";
 import { Alert, Button, Field, inputCls, Spinner } from "./ui";
@@ -161,6 +161,10 @@ export default function ReceiptMaker({ booking, data, onClose }: Props) {
                   <AmountInput value={r.downpayment} onChange={(downpayment) => set({ downpayment })} label="Downpayment paid" />
                 </div>
                 <div className="flex items-center gap-2">
+                  <span className="flex-1 text-sm font-bold">Amount paid today <span className="block text-xs font-normal text-muted">Cash or GCash received now. It's taken off the total.</span></span>
+                  <AmountInput value={r.amountPaid} onChange={(amountPaid) => set({ amountPaid })} label="Amount paid" />
+                </div>
+                <div className="flex items-center gap-2">
                   <span className="flex-1 text-sm font-bold">Discount{booking?.couponCode ? ` (coupon ${booking.couponCode})` : ""}</span>
                   <AmountInput value={r.discount} onChange={(discount) => set({ discount })} label="Discount" />
                 </div>
@@ -171,7 +175,8 @@ export default function ReceiptMaker({ booking, data, onClose }: Props) {
                   {t.discount ? <Sum k="Discount" v={-t.discount} /> : null}
                   <Sum k="Total" v={t.total} strong />
                   {t.downpayment ? <Sum k="Downpayment" v={-t.downpayment} /> : null}
-                  <Sum k={t.balance < 0 ? "Change / refund" : "Balance due"} v={Math.abs(t.balance)} strong />
+                  {t.amountPaid ? <Sum k="Amount paid" v={-t.amountPaid} /> : null}
+                  <Sum k={balanceLabel(t)} v={Math.abs(t.balance)} strong />
                 </dl>
               </section>
             </div>
