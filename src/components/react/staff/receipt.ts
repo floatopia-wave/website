@@ -18,6 +18,8 @@ export type ReceiptData = {
   discount: number;
   discountLabel: string;
   downpayment: number;
+  /** Paid by the guest on their day, on top of the downpayment. */
+  amountPaid: number;
 };
 
 export const EDEN_LABEL = "Eden's Food Package";
@@ -55,6 +57,7 @@ export function receiptFromBooking(b: StaffBooking, opts: { today: string; staff
     discount: money(b.discount),
     discountLabel: b.couponCode ? `Less: Coupon ${b.couponCode}` : "Less: Discount",
     downpayment: money(b.amountSent),
+    amountPaid: 0,
   };
 }
 
@@ -62,7 +65,7 @@ export function blankReceipt(opts: { today: string; staff: string; groupNo: numb
   return {
     receiptNo: receiptNumber(opts.today, opts.groupNo), date: opts.today, renter: "", staff: opts.staff,
     lines: [{ id: lineId(), kind: "cottage", label: "Cottage rental", amount: 0 }],
-    discount: 0, discountLabel: "Less: Discount", downpayment: 0,
+    discount: 0, discountLabel: "Less: Discount", downpayment: 0, amountPaid: 0,
   };
 }
 
@@ -78,8 +81,14 @@ export function receiptTotals(r: ReceiptData) {
   const discount = Math.min(money(r.discount), gross);
   const total = gross - discount;
   const downpayment = money(r.downpayment);
-  return { cottage, addons, extras, discount, total, downpayment, balance: total - downpayment };
+  const amountPaid = money(r.amountPaid);
+  const balance = Math.round((total - downpayment - amountPaid) * 100) / 100;
+  return { cottage, addons, extras, discount, total, downpayment, amountPaid, balance };
 }
+
+/** "Balance due", "Fully paid" or "Change / refund", for the last line of the totals. */
+export const balanceLabel = (t: { balance: number; downpayment: number; amountPaid: number }) =>
+  t.balance < 0 ? "Change / refund" : t.balance === 0 && (t.downpayment || t.amountPaid) ? "Fully paid" : "Balance due";
 
 export const pesoCents = (n: number) => `₱ ${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -112,7 +121,7 @@ const ROW = 22.5;
 export function pageHeight(r: ReceiptData) {
   const rows = printedLines(r).length || 1;
   const t = receiptTotals(r);
-  const totalRows = 3 + (t.extras ? 1 : 0) + (t.discount ? 1 : 0) + (t.downpayment ? 1 : 0);
+  const totalRows = 3 + (t.extras ? 1 : 0) + (t.discount ? 1 : 0) + (t.downpayment ? 1 : 0) + (t.amountPaid ? 1 : 0);
   const needed = 222 + rows * ROW + 14 + totalRows * 18 + 34 + 150;
   return Math.max(PAGE_H, Math.ceil(needed));
 }
@@ -204,10 +213,11 @@ export function drawReceipt(canvas: HTMLCanvasElement, r: ReceiptData) {
   totalRow("TOTAL AMOUNT", pesoCents(t.total), { bold: true, size: 9.5 });
   rule(tx - 4, R, y + 1, INK, 0.9);
   if (t.downpayment) totalRow("Less: Downpayment paid", `– ${pesoCents(t.downpayment)}`);
+  if (t.amountPaid) totalRow("Less: Amount paid", `– ${pesoCents(t.amountPaid)}`);
   y += 8;
   c.fillStyle = TEAL;
   c.fillRect(tx - 9, y, R - tx + 9, 24);
-  text(t.balance < 0 ? "CHANGE / REFUND" : "BALANCE DUE", tx - 1, y + 16, { size: 10, bold: true, color: "#ffffff", spacing: 0.4 });
+  text(balanceLabel(t).toUpperCase(), tx - 1, y + 16, { size: 10, bold: true, color: "#ffffff", spacing: 0.4 });
   text(pesoCents(Math.abs(t.balance)), R - 6, y + 16, { size: 10.5, bold: true, color: "#ffffff", align: "right" });
   y += 24;
 

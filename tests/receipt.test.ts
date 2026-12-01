@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StaffBooking } from "@/lib/staff-types";
-import { blankReceipt, EDEN_LABEL, jpegToPdf, longDate, receiptFileName, receiptFromBooking, receiptNumber, receiptTotals } from "@/components/react/staff/receipt";
+import { balanceLabel, blankReceipt, EDEN_LABEL, jpegToPdf, longDate, receiptFileName, receiptFromBooking, receiptNumber, receiptTotals } from "@/components/react/staff/receipt";
 
 const booking = (o: Partial<StaffBooking> = {}): StaffBooking => ({
   reference: "FW-1", createdAt: "", date: "2026-12-01", status: "Confirmed", paymentStatus: "Verified", name: "Willie Rivera",
@@ -30,6 +30,17 @@ describe("guest receipt", () => {
     const r = receiptFromBooking(booking(), opts);
     r.lines.push({ id: "e", kind: "food", label: EDEN_LABEL, amount: 1800 }, { id: "o", kind: "other", label: "Corkage", amount: 200 }, { id: "x", kind: "other", label: "", amount: 99 });
     expect(receiptTotals(r)).toMatchObject({ extras: 2000, total: 7250, balance: 6750 });
+  });
+
+  it("takes the amount paid today off the balance", () => {
+    const r = { ...receiptFromBooking(booking(), opts), amountPaid: 3000 };
+    const t = receiptTotals(r);
+    expect(t).toMatchObject({ total: 5250, downpayment: 500, amountPaid: 3000, balance: 1750 });
+    expect(balanceLabel(t)).toBe("Balance due");
+    expect(balanceLabel(receiptTotals({ ...r, amountPaid: 4750 }))).toBe("Fully paid");
+    const over = receiptTotals({ ...r, amountPaid: 5000 });
+    expect(over.balance).toBe(-250);
+    expect(balanceLabel(over)).toBe("Change / refund");
   });
 
   it("takes off the coupon and counts extra guests with the cottage", () => {
