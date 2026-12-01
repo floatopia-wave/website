@@ -1,17 +1,37 @@
 import { useEffect, useState } from "react";
-import { Check, ExternalLink, FileImage, Phone, Receipt, StickyNote, X as XIcon } from "lucide-react";
+import { Check, ExternalLink, FileImage, FileText, Phone, Receipt, StickyNote, X as XIcon } from "lucide-react";
 import { fromCalendar, isBlocking, isManual, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
 import { api, ApiError, downloadReceipt, fetchProof, fmtDate, fmtDateTime, peso, safeFacebook, telLink } from "./lib";
+import ReceiptMaker from "./ReceiptMaker";
 import { Alert, Button, CalendarTag, Drawer, SourceTag, Field, inputCls, PayBadge, Spinner, StatusBadge } from "./ui";
 
 type Props = { booking: StaffBooking; data: BookingsResponse; onClose: () => void; onChanged: (b: StaffBooking) => void; onReload: () => Promise<void> };
 
 export default function BookingDrawer(props: Props) {
-  return fromCalendar(props.booking) ? <CalendarBooking b={props.booking} onClose={props.onClose} /> : <WebsiteBooking {...props} />;
+  const [receipt, setReceipt] = useState(false);
+  const make = () => setReceipt(true);
+  return (
+    <>
+      {fromCalendar(props.booking) ? <CalendarBooking b={props.booking} onClose={props.onClose} onReceipt={make} /> : <WebsiteBooking {...props} onReceipt={make} />}
+      {receipt && <ReceiptMaker booking={props.booking} data={props.data} onClose={() => setReceipt(false)} />}
+    </>
+  );
+}
+
+function GuestReceiptCard({ onReceipt }: { onReceipt: () => void }) {
+  return (
+    <section className="flex flex-wrap items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-sand-200">
+      <div className="min-w-0 flex-1">
+        <h3 className="font-bold">Guest receipt</h3>
+        <p className="text-sm text-muted">After their day: final charges, Eden's Food Package and other extras, less the downpayment.</p>
+      </div>
+      <Button kind="dark" small onClick={onReceipt}><FileText size={16} /> Make guest receipt</Button>
+    </section>
+  );
 }
 
 /** Read-only view of a row from the existing Floatopia Waves Calendar sheet. */
-function CalendarBooking({ b, onClose }: { b: StaffBooking; onClose: () => void }) {
+function CalendarBooking({ b, onClose, onReceipt }: { b: StaffBooking; onClose: () => void; onReceipt: () => void }) {
   return (
     <Drawer open onClose={onClose}
       title={<><div className="flex flex-wrap items-center gap-2"><h2 className="font-display text-xl font-semibold">{b.name || "No name"}</h2><StatusBadge status={b.status} /><CalendarTag /></div>
@@ -38,12 +58,13 @@ function CalendarBooking({ b, onClose }: { b: StaffBooking; onClose: () => void 
             : <p className="mt-1 text-sm text-muted">No note on this guest's name in the sheet.</p>}
           <p className="mt-2 text-xs text-muted">To add or change it, right-click the name in row {b.legacyRow} of the Floatopia Waves Calendar sheet and edit the note.</p>
         </section>
+        <GuestReceiptCard onReceipt={onReceipt} />
       </div>
     </Drawer>
   );
 }
 
-function WebsiteBooking({ booking: b, data, onClose, onChanged, onReload }: Props) {
+function WebsiteBooking({ booking: b, data, onClose, onChanged, onReload, onReceipt }: Props & { onReceipt: () => void }) {
   const [status, setStatus] = useState(b.status);
   const [payment, setPayment] = useState(b.paymentStatus);
   const [notes, setNotes] = useState(b.staffNotes);
@@ -181,6 +202,8 @@ function WebsiteBooking({ booking: b, data, onClose, onChanged, onReload }: Prop
             </div>
           )}
         </section>
+
+        <GuestReceiptCard onReceipt={onReceipt} />
 
         <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-sand-200">
           <h3 className="font-bold">Update booking</h3>
