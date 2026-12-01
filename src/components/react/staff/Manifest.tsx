@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Printer } from "lucide-react";
-import { expected, fromCalendar, PENDING, type BookingsResponse } from "@/lib/staff-types";
+import { ChevronLeft, ChevronRight, Download, FileText, Printer } from "lucide-react";
+import { expected, fromCalendar, PENDING, type BookingsResponse, type StaffBooking } from "@/lib/staff-types";
 import { addDays, csvDownload, fmtDate, peso } from "./lib";
+import ReceiptMaker from "./ReceiptMaker";
 import { Button, CalendarTag, Card, inlineInputCls, StatusBadge } from "./ui";
 
 /** Daily dock sheet: who arrives, how many, what they rented, what to collect. */
 export default function Manifest({ data, onOpen }: { data: BookingsResponse; onOpen: (r: string) => void }) {
   const [day, setDay] = useState(data.settings.today);
+  const [receipt, setReceipt] = useState<{ booking: StaffBooking | null } | null>(null);
   const groups = data.bookings.filter((b) => b.date === day && expected(b)).sort((a, b) => Number(fromCalendar(b)) - Number(fromCalendar(a)) || a.createdAt.localeCompare(b.createdAt));
   const guests = groups.reduce((s, b) => s + (b.guests ?? 0), 0);
   const collect = groups.reduce((s, b) => s + (b.balance ?? 0), 0);
@@ -34,6 +36,7 @@ export default function Manifest({ data, onOpen }: { data: BookingsResponse; onO
           <div className="text-xs text-muted">Website bookings and your existing calendar together.</div>
         </div>
         <div className="no-print flex gap-2">
+          <Button kind="outline" small onClick={() => setReceipt({ booking: null })}><FileText size={16} /> Blank receipt</Button>
           <Button kind="outline" small onClick={exportCsv} disabled={!groups.length}><Download size={16} /> CSV</Button>
           <Button kind="dark" small onClick={() => window.print()} disabled={!groups.length}><Printer size={16} /> Print</Button>
         </div>
@@ -61,11 +64,15 @@ export default function Manifest({ data, onOpen }: { data: BookingsResponse; onO
                 {fromCalendar(b) && b.paymentMethod && <><dt className="text-muted">Paid via</dt><dd>{b.paymentMethod}</dd></>}
               </dl>
               {b.staffNotes && <p className="mt-3 rounded-lg bg-foam-100 p-2 text-sm whitespace-pre-line"><span className="font-bold">Note:</span> {b.staffNotes}</p>}
-              <div className="mt-2 font-mono text-[11px] text-muted">{fromCalendar(b) ? `Calendar sheet row ${b.legacyRow}` : b.reference}</div>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <div className="font-mono text-[11px] text-muted">{fromCalendar(b) ? `Calendar sheet row ${b.legacyRow}` : b.reference}</div>
+                <Button kind="outline" small className="no-print" onClick={() => setReceipt({ booking: b })}><FileText size={16} /> Receipt</Button>
+              </div>
             </Card>
           ))}
         </div>
       )}
+      {receipt && <ReceiptMaker booking={receipt.booking} data={data} onClose={() => setReceipt(null)} />}
     </div>
   );
 }
