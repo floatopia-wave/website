@@ -1,0 +1,195 @@
+---
+/**
+ * Gallery page hero: a sky-and-clouds scene with the guests' photos fanned
+ * out in a curved arc. On the first visit of a session a short counter runs
+ * from 0 to 100 while the photos fly into place (about 1.6 s). Repeat visits,
+ * reduced-motion users and no-JS browsers get the finished scene straight away.
+ * Each photo links to its spot in the gallery below and opens it larger.
+ */
+import type { GalleryItem } from "@/config/media";
+interface Props { items: GalleryItem[] }
+const { items } = Astro.props;
+
+// Photos for the arc, in this order (left to right). Skipped if missing.
+const pick = [
+  "kid-paddle", "cottage-aerial", "snorkel-group", "floating-circle", "big-group-birthday",
+  "cottage-two-front", "guests-deck", "jetski-1", "marine-1", "boat-ride", "family-paddle",
+];
+const arc = pick
+  .map((id) => items.find((i) => i.id === id))
+  .filter((i): i is GalleryItem => !!i && i.kind === "image" && !!i.src);
+const n = arc.length;
+---
+<section class="gh" data-gallery-hero aria-labelledby="gallery-title">
+  <div class="gh-sky" aria-hidden="true">
+    <span class="gh-cloud gh-cloud--1"></span>
+    <span class="gh-cloud gh-cloud--2"></span>
+    <span class="gh-cloud gh-cloud--3"></span>
+    <span class="gh-cloud gh-cloud--4"></span>
+    <span class="gh-cloud gh-cloud--5"></span>
+  </div>
+
+  <p class="gh-count" aria-hidden="true"><span data-gh-count>100</span></p>
+
+  <div class="gh-stage">
+    <ul class="gh-arc" style={`--n:${n}`}>
+      {arc.map((it, i) => (
+        <li class="gh-card" style={`--i:${i}`}>
+          <a href={`#${it.id}`} aria-label={`See larger: ${it.alt}`} data-gh-open={it.id}>
+            <img src={`${(it as { src: string }).src}-640.webp`} alt="" width="320" height="427" loading={i < 6 ? "eager" : "lazy"} decoding="async" />
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+
+  <div class="gh-copy container-x">
+    <p class="eyebrow">Gallery</p>
+    <h1 id="gallery-title" class="mt-3 text-hero font-semibold">Life on the water.</h1>
+    <p class="mx-auto mt-4 max-w-xl text-lg text-muted">The cottage, the rides, the sea and the people who make it. Tap any photo to see it larger.</p>
+  </div>
+</section>
+
+<script>
+  const KEY = "fw-gallery-intro";
+  const root = document.querySelector<HTMLElement>("[data-gallery-hero]");
+  if (root) {
+    const count = root.querySelector<HTMLElement>("[data-gh-count]");
+    let seen = false;
+    try { seen = sessionStorage.getItem(KEY) === "1"; } catch { /* storage blocked */ }
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const finish = () => { root.classList.add("is-in", "is-done"); if (count) count.textContent = "100"; };
+
+    if (seen || reduce) {
+      root.classList.add("no-anim");
+      finish();
+    } else {
+      try { sessionStorage.setItem(KEY, "1"); } catch { /* storage blocked */ }
+      root.classList.add("is-loading");
+      const DURATION = 1500;
+      const t0 = performance.now();
+      const tick = (t: number) => {
+        const p = Math.min(1, (t - t0) / DURATION);
+        const eased = 1 - Math.pow(1 - p, 3);
+        if (count) count.textContent = String(Math.round(eased * 100));
+        if (p < 1) requestAnimationFrame(tick);
+        else { root.classList.remove("is-loading"); root.classList.add("is-done"); }
+      };
+      // Next frame so the start position paints before the cards fly out.
+      requestAnimationFrame(() => { root.classList.add("is-in"); requestAnimationFrame(tick); });
+      // Tap anywhere on the hero to skip straight to the end.
+      root.addEventListener("pointerdown", () => { root.classList.add("no-anim"); root.classList.remove("is-loading"); finish(); }, { once: true });
+    }
+
+    // Open the photo in the gallery viewer below.
+    root.querySelectorAll<HTMLAnchorElement>("[data-gh-open]").forEach((a) =>
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent("gallery:open", { detail: a.dataset.ghOpen }));
+      }),
+    );
+  }
+</script>
+
+<style>
+  .gh {
+    --r: clamp(128px, 31vw, 360px);
+    --w: calc(var(--r) * 0.42);
+    position: relative;
+    overflow: hidden;
+    padding: 7.5rem 0 4.5rem;
+    text-align: center;
+    background:
+      radial-gradient(120% 60% at 50% 100%, #fff4dd 0%, transparent 60%),
+      linear-gradient(180deg, #6fb6e6 0%, #9fd0f0 38%, #d6ecf7 66%, var(--color-sand-50) 100%);
+  }
+  @media (min-width: 640px) { .gh { padding-top: 9rem; } }
+
+  /* Soft, slowly drifting clouds drawn with layered gradients. */
+  .gh-sky { position: absolute; inset: 0; pointer-events: none; }
+  .gh-cloud {
+    position: absolute;
+    width: 46vw; height: 15vw; min-width: 260px; min-height: 90px;
+    border-radius: 50%;
+    background:
+      radial-gradient(closest-side at 30% 60%, #fff 60%, transparent),
+      radial-gradient(closest-side at 55% 40%, #fff 62%, transparent),
+      radial-gradient(closest-side at 78% 62%, #fff 58%, transparent);
+    filter: blur(6px);
+    opacity: 0.9;
+    animation: gh-drift 38s ease-in-out infinite alternate;
+  }
+  .gh-cloud--1 { left: -12%; top: 14%; opacity: 0.55; transform: scale(0.7); animation-duration: 46s; }
+  .gh-cloud--2 { right: -14%; top: 8%; opacity: 0.6; transform: scale(0.8); animation-duration: 52s; animation-direction: alternate-reverse; }
+  .gh-cloud--3 { left: -6%; top: 46%; }
+  .gh-cloud--4 { right: -8%; top: 50%; animation-direction: alternate-reverse; }
+  .gh-cloud--5 { left: 26%; top: 58%; width: 56vw; opacity: 0.95; animation-duration: 60s; }
+  @keyframes gh-drift { to { translate: 6vw 0; } }
+
+  /* Big counter in the corner, like a loading screen. */
+  .gh-count {
+    position: absolute; right: 1rem; top: 5.5rem; z-index: 2;
+    font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums;
+    font-size: clamp(2.25rem, 7vw, 5.5rem); line-height: 1; color: var(--color-deep-900);
+    opacity: 0; transition: opacity 0.5s ease;
+  }
+  @media (min-width: 640px) { .gh-count { right: 2rem; top: 7rem; } }
+  .gh.is-loading .gh-count { opacity: 1; }
+
+  /* The arc: every card pivots around one point under the middle. */
+  .gh-stage {
+    position: relative; z-index: 1;
+    height: calc(var(--r) * 1.12 + var(--w) * 0.7);
+    perspective: 1400px;
+  }
+  .gh-arc {
+    position: absolute; left: 50%; bottom: 0;
+    width: 0; height: 0; margin: 0; padding: 0; list-style: none;
+    transform-style: preserve-3d;
+    transform: rotateX(14deg);
+  }
+  .gh-card {
+    --a: calc(-78deg + 156deg * var(--i) / (var(--n) - 1));
+    position: absolute; left: 0; bottom: 0;
+    width: var(--w); aspect-ratio: 3 / 4;
+    margin-left: calc(var(--w) / -2);
+    transform-origin: 50% 100%;
+    transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) rotateY(calc(var(--a) * -0.35));
+    transition:
+      transform 1.1s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 55ms),
+      opacity 0.6s ease calc(var(--i) * 55ms);
+  }
+  .gh-card a {
+    display: block; width: 100%; height: 100%;
+    overflow: hidden; border-radius: 0.9rem;
+    border: 3px solid #fff;
+    background: var(--color-deep-800);
+    box-shadow: 0 18px 40px -18px rgb(4 24 43 / 0.55);
+    transition: transform 0.35s ease;
+  }
+  .gh-card a:hover, .gh-card a:focus-visible { transform: translateY(-8px) scale(1.05); }
+  .gh-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* Start position (only when JS runs the intro): stacked in the middle. */
+  :global(html.js) .gh:not(.is-in) .gh-card {
+    opacity: 0;
+    transform: rotate(0deg) translateY(calc(var(--r) * -0.55)) scale(0.55);
+    transition: none;
+  }
+
+  .gh-copy { position: relative; z-index: 1; margin-top: 1.5rem; transition: opacity 0.7s ease, transform 0.7s ease; }
+  /* On wider screens the headline sits inside the curve of the arc. */
+  @media (min-width: 1024px) {
+    .gh { padding-bottom: 3.5rem; }
+    .gh-copy { margin-top: calc(var(--r) * -0.78); max-width: calc(var(--r) * 1.55); }
+    .gh-copy .text-hero { font-size: clamp(2.75rem, 4.6vw, 4.5rem); }
+  }
+  :global(html.js) .gh:not(.is-done) .gh-copy { opacity: 0; transform: translateY(14px); }
+
+  .gh.no-anim .gh-card, .gh.no-anim .gh-copy, .gh.no-anim .gh-count { transition: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gh-cloud { animation: none; }
+  }
+</style>
