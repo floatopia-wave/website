@@ -2,19 +2,17 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import Gallery from "@/components/react/Gallery";
 import BookingCta from "@/components/BookingCta.astro";
+import GalleryHero from "@/components/GalleryHero.astro";
 import { gallery, galleryCategories } from "@/config/media";
 import { seo } from "@/config/seo";
 const markTemp = import.meta.env.PUBLIC_MARK_TEMP_MEDIA !== "false";
 ---
 <BaseLayout title={seo.gallery.title} description={seo.gallery.description}>
-  <section class="pt-32 pb-24 sm:pt-40">
+  <GalleryHero items={gallery} />
+  <section class="pb-24">
     <div class="container-x">
-      <div class="max-w-3xl">
-        <p class="eyebrow">Gallery</p>
-        <h1 class="mt-4 text-hero font-semibold">Life on<br class="hidden sm:block" /> the water.</h1>
-        <p class="mt-6 text-lg text-muted">The cottage, the rides, the sea and the people who make it. Tap any photo to see it larger.</p>
-      </div>
-      <div class="mt-12"><Gallery client:visible items={gallery} categories={galleryCategories} markTemp={markTemp} /></div>
+      <h2 class="sr-only">All photos and videos</h2>
+      <div class="mt-4"><Gallery client:load items={gallery} categories={galleryCategories} markTemp={markTemp} /></div>
     </div>
   </section>
   <BookingCta title="Make your own memories." text="Pick a date and we'll keep the cottage ready for you." />

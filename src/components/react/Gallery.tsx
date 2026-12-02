@@ -39,6 +39,13 @@ export default function Gallery({ items, categories, markTemp }: Props) {
     const hash = decodeURIComponent(location.hash.slice(1));
     const i = items.findIndex((x) => x.id === hash);
     if (i >= 0) { setOpen(i); }
+    // The photo arc at the top of the page asks for a photo by id.
+    const onOpen = (e: Event) => {
+      const j = items.findIndex((x) => x.id === (e as CustomEvent<string>).detail);
+      if (j >= 0) { lastFocus.current = document.activeElement as HTMLElement | null; setCat("All"); setOpen(j); }
+    };
+    addEventListener("gallery:open", onOpen);
+    return () => removeEventListener("gallery:open", onOpen);
   }, [items]);
 
   useEffect(() => {
